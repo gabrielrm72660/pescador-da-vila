@@ -80,7 +80,14 @@ jobs:
         run: |
           mkdir -p build
           ../godot --headless --path . --export-debug "Android" build/Bruma.apk
-          ../godot --headless --path . --export-release "Windows Desktop" build/Bruma.exe
+          # v0.9.9: o "shader baker" (shaders já compilados dentro do .exe, menos tranco na primeira vez) só roda com
+          # uma placa de vídeo de verdade; no runner usamos a placa de software (lavapipe) numa tela virtual.
+          sudo apt-get install -y -qq xvfb mesa-vulkan-drivers > /dev/null
+          if ! xvfb-run -a ../godot --path . --rendering-driver vulkan --export-release "Windows Desktop" build/Bruma.exe 2>&1 | tee export_windows.log | grep -a "baking_shaders\|ERROR"; then true; fi
+          if [ ! -s build/Bruma.exe ]; then
+            echo "export com Vulkan falhou; exportando sem shaders assados"
+            ../godot --headless --path . --export-release "Windows Desktop" build/Bruma.exe
+          fi
           ls -la build
 
       - uses: actions/upload-artifact@v4
