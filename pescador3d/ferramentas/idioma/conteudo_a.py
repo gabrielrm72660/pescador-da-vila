@@ -164,7 +164,7 @@ A = {
     "Vila do Porto": ("Vila do Porto", "Vila do Porto", "港口镇"),
     "Baía do Porto": ("Bahía del Puerto", "Port Bay", "港口湾"), "Recife das Tainhas": ("Arrecife de las Lisas", "Mullet Reef", "鲻鱼礁"),
     "Farol da Serra": ("Faro de la Sierra", "Ridge Lighthouse", "山脊灯塔"), "Mirante": ("Mirador", "Lookout", "观景台"),
-    "Recife do Leste": ("Arrecife del Este", "East Reef", "东礁"), "Pedras do Norte": ("Piedras del Norte", "North Rocks", "北岩"),
+    "Recife do Leste": ("Arrecife del Este", "East Reef", "东礁"), "Pedras do Quebra-Quilha": ("Piedras del Rompequillas", "Keelbreaker Rocks", "碎船底礁"),
     "Baixo das Garoupas": ("Bajo de las Garoupas", "Grouper Shoal", "石斑浅滩"),
     "Ilha das Rocas": ("Isla das Rocas", "Rocas Island", "罗卡斯岛"),
     "Ilha das Conchas": ("Isla das Conchas", "Conchas Island", "贝壳岛"),

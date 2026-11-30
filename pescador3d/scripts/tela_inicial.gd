@@ -46,10 +46,25 @@ func construir(interface_: Node) -> void:
 	sombra.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(sombra)
 
+	# v0.9.10: tudo numa coluna da altura da tela (título em cima, botões no meio, atalhos no pé). Antes a coluna
+	# começava em y = 120 e o rodapé ficava preso no fundo: com "Continuar" + "Novo jogo" e 720 px de altura,
+	# o último botão caía em cima dos atalhos.
+	var margem := MarginContainer.new()
+	margem.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margem.add_theme_constant_override("margin_left", 96)
+	margem.add_theme_constant_override("margin_top", 48)
+	margem.add_theme_constant_override("margin_bottom", 28)
+	margem.add_theme_constant_override("margin_right", 96)
+	margem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(margem)
+	var tudo := VBoxContainer.new()
+	tudo.add_theme_constant_override("separation", 0)
+	tudo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margem.add_child(tudo)
 	var col := VBoxContainer.new()
-	col.position = Vector2(96, 120)
-	col.add_theme_constant_override("separation", 12)
-	add_child(col)
+	col.add_theme_constant_override("separation", 10)
+	col.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	tudo.add_child(col)
 
 	var topo := HBoxContainer.new()
 	topo.add_theme_constant_override("separation", 22)
@@ -74,8 +89,15 @@ func construir(interface_: Node) -> void:
 	nomes.add_child(_subtitulo)
 
 	var espaco := Control.new()
-	espaco.custom_minimum_size = Vector2(0, 46)
-	col.add_child(espaco)
+	espaco.custom_minimum_size = Vector2(0, 20)
+	espaco.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	espaco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tudo.add_child(espaco)
+	var botoes := VBoxContainer.new()
+	botoes.add_theme_constant_override("separation", 10)
+	botoes.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	tudo.add_child(botoes)
+	col = botoes
 
 	_botao_continuar = ui._botao_aq("", "turquesa", 41.0, Aq.NANQUIM, 28, Vector2(420, 56))
 	_botao_continuar.pressed.connect(func(): continuar.emit())
@@ -87,17 +109,15 @@ func construir(interface_: Node) -> void:
 	col.add_child(ui._t(ui._botao_aq("", "mar", 43.5, Aq.CREME, 25, Vector2(420, 50)), "CRÉDITOS", func(): creditos.emit()))   # v0.9.8
 	col.add_child(ui._t(ui._botao_aq("", "terracota", 44.0, Aq.CREME, 25, Vector2(420, 50)), "SAIR DO JOGO", func(): sair.emit()))
 
+	var espaco2 := Control.new()
+	espaco2.custom_minimum_size = Vector2(0, 18)
+	espaco2.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	espaco2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tudo.add_child(espaco2)
 	var pe: Label = ui._nova_label("", 18, Color(0.80, 0.83, 0.80), true)
 	ui._t(pe, "W A S D  navegar   •   F  pescar e atracar   •   I  porão   •   TAB  diário   •   M  carta   •   ESC  menu")
-	pe.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	pe.position = Vector2(96, 0)
-	pe.anchor_top = 1.0
-	pe.anchor_bottom = 1.0
-	pe.offset_top = -64
-	pe.offset_bottom = -30
-	pe.offset_left = 96
-	pe.offset_right = 1100
-	add_child(pe)
+	pe.custom_minimum_size = Vector2(0, 30)
+	tudo.add_child(pe)
 	var versao: Label = ui._nova_label(Marca.VERSAO, 16, Color(0.75, 0.78, 0.76), false)
 	versao.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	versao.offset_left = -140

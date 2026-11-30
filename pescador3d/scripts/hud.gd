@@ -425,7 +425,7 @@ func _rota_radar(c: Vector2, raio: float) -> void:
     var p := Vector2(rel.x, -rel.y) / alcance_radar * raio
     var dentro: bool = p.length() <= raio - 12.0
     var fim: Vector2 = p if dentro else p.normalized() * (raio - 14.0)
-    if fim.length() > 4.0:
+    if fim.length() > 18.0:                                    # v0.9.10: colado no barco o traço girava sem rumo
         draw_dashed_line(c, c + fim, Color(TINTA, 0.7), 4.6, 9.0, true)
         draw_dashed_line(c, c + fim, cor, 2.4, 9.0, true)
     if dentro:
@@ -480,8 +480,6 @@ func _radar() -> void:
             if pb_boia.distance_to(c) < raio - 5.0:
                 draw_circle(pb_boia, 4.2, Color(TINTA, 0.95))
                 draw_circle(pb_boia, 2.9, boia.cor)
-    if barco_ref != null and destino_mundo != Vector2.INF:      # v0.8.2: rota da carta — traço até o destino
-        _rota_radar(c, raio)
     if sombra_radar > 0.0:                                     # v0.8.7: a coisa de baixo, passando por baixo do barco
         var a_s: float = clampf(sombra_radar / 1.5, 0.0, 1.0) * clampf((7.0 - sombra_radar) / 1.5, 0.0, 1.0)
         var giro_s: float = Time.get_ticks_msec() / 1000.0 * 0.25
@@ -517,6 +515,8 @@ func _radar() -> void:
         for i in int(18.0 * instavel):
             var ponto := Vector2.from_angle(chiado.randf() * TAU) * sqrt(chiado.randf()) * (raio - 6.0)
             draw_circle(c + ponto, 1.3, Color(CREME, 0.20 * instavel))
+    # v0.9.10: o barco é desenhado antes das marcas: perto do objetivo o eco, o X e a âncora ficam por cima dele
+    draw_colored_polygon(PackedVector2Array([c + Vector2(0, -15), c + Vector2(9, 12), c + Vector2(0, 6), c + Vector2(-9, 12)]), Color(CREME, 0.9))
     var n_alvo: int = 0
     for alvo in radar_alvos:                                   # cardumes: peixinho no lugar; fora do alcance, um traço na borda
         n_alvo += 1
@@ -546,6 +546,8 @@ func _radar() -> void:
             if destaque:                                       # peixe da missão: anel dourado que pisca em volta do eco
                 draw_arc(c + p, 13.0 + 2.0 * pisca, 0.0, TAU, 28, Color(DOURADO.lerp(Color.WHITE, pisca * 0.6), 0.35 + 0.6 * pisca), 2.6, true)
             _peixe_radar(c + p, dir_tela, bool(alvo.get("grande", false)), int(alvo.get("restantes", 1)), float(alvo.get("fase", 0.0)), veu, pisca)
+    if barco_ref != null and destino_mundo != Vector2.INF:      # v0.8.2: rota da carta — traço até o destino
+        _rota_radar(c, raio)
     if cais_rel != Vector2.INF:                                # o cais: âncora dourada; longe, uma seta na borda
         var rel_cais: Vector2 = cais_rel
         if barco_ref != null and cais_mundo != Vector2.INF:
@@ -558,7 +560,6 @@ func _radar() -> void:
             draw_colored_polygon(PackedVector2Array([ponta, ponta - dc * 14.0 + lat * 8.0, ponta - dc * 14.0 - lat * 8.0]), DOURADO)
         else:
             _icone_ancora(c + pc, DOURADO)
-    draw_colored_polygon(PackedVector2Array([c + Vector2(0, -15), c + Vector2(9, 12), c + Vector2(0, 6), c + Vector2(-9, 12)]), CREME)
     var rodape := T.t("Percorrido: %d m") % int(distancia) if cais_rel == Vector2.INF else T.t("Cais a %d m") % int(cais_dist)
     var larg_rodape := _fonte.get_string_size(rodape, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x + 34.0
     _pincelada(Rect2(c.x - larg_rodape / 2.0, c.y + raio + 8.0, larg_rodape, 34.0), 29, Color(TINTA, 0.86))   # sobre o mar claro o texto sumia

@@ -536,7 +536,7 @@ func _diagnostico_navegacao() -> void:
     var superficie: float = oceano.altura_em(pos)
     var distancia_porto: float = _ilha_do_cais_mais_perto().distancia_do_cais(pos)
     var mensagem: String = "DIAG: %.1f nós · água %.1fm · fundo %.1fm · cais %.0fm" % [barco.nos(), superficie, fundo, distancia_porto]
-    print("[BRUMA v0.9.9] ", mensagem, " | FPS=", Engine.get_frames_per_second(), " | Cardumes=", cardumes.lista.size())
+    print("[BRUMA v0.9.10] ", mensagem, " | FPS=", Engine.get_frames_per_second(), " | Cardumes=", cardumes.lista.size())
     interface.aviso(mensagem)
 
 ## v0.7.9: buzina náutica [H]. Um toque por vez (não empilha enquanto ainda soa).
@@ -756,13 +756,21 @@ func zona_ecologica(pos: Vector3) -> String:
         return "alto_mar"
     return "plataforma"
 
+## v0.9.10: com folga. Antes, no meio do caminho entre dois portos, o cais "mais perto" trocava a cada instante e a
+## âncora do radar pulava de um lado para o outro. Agora só troca quando o outro fica 15% (e 40 m) mais perto.
+const CHEGOU_DESTINO := 30.0
 func _ilha_do_cais_mais_perto() -> Node3D:
-    var melhor: Node3D = ilhas[0]
+    var atual: Node3D = ilha if ilha != null and ilha.tem_cais else null
+    var melhor: Node3D = atual if atual != null else ilhas[0]
+    var d_melhor: float = melhor.distancia_do_cais(barco.global_position)
     for i in ilhas:
-        if not i.tem_cais:
+        if not i.tem_cais or i == melhor:
             continue
-        if i.distancia_do_cais(barco.global_position) < melhor.distancia_do_cais(barco.global_position):
+        var d: float = i.distancia_do_cais(barco.global_position)
+        var folga: float = maxf(40.0, d_melhor * 0.15) if melhor == atual else 0.0
+        if d < d_melhor - folga:
             melhor = i
+            d_melhor = d
     return melhor
 
 func _verificar_exploracao() -> void:
@@ -1274,6 +1282,11 @@ func atualizar_interface() -> void:
     interface.hud.dinheiro = dinheiro
     interface.hud.dica = (Idioma.t("F: atracar em %s") % Idioma.t(String(ilha.nome))) if (iniciado and not em_pausa and pode_atracar()) else ""
     interface.hud.saude = barco.saude
+    if interface.mapa.tem_marcador and iniciado and interface.mapa.distancia_ate_destino() < CHEGOU_DESTINO:
+        interface.mapa.tem_marcador = false            # v0.9.10: chegou: tira a marca (antes ficava girando embaixo do barco)
+        interface.hud.destino_mundo = Vector2.INF
+        interface.aviso(Idioma.t("Você chegou ao destino marcado na carta."))
+        som.tocar("aviso", -8.0)
     if interface.hud.dica == "" and interface.mapa.tem_marcador:
         var destino_distancia: float = interface.mapa.distancia_ate_destino()
         interface.hud.dica = Idioma.t("Destino marcado: %.0f m  [M]") % destino_distancia

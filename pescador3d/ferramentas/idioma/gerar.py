@@ -7,6 +7,7 @@ from conteudo_a import A
 from conteudo_b import B
 from conteudo_c import C
 from conteudo_d import D
+from conteudo_d_es import ES
 from zh_existente import ZH_POR_EN
 
 def unesc(s):
@@ -51,6 +52,15 @@ for d in (A, B, C):
             print('tupla errada:', pt)
         cont[pt] = v
 # v0.9.6: D só tem inglês ("" em es/zh: o jogo mostra o português ou o inglês). Não pisa no que já existe.
+# v0.9.10: espanhol de D (conteudo_d_es.ES, mesma ordem). Confere quantidade e marcadores (%d, %s, %.1f, %%).
+MARC = re.compile(r'%(?:%|[-+ 0#]*\d*(?:\.\d+)?[dsfx])')
+if len(ES) != len(D):
+    sys.exit('ES tem %d textos e D tem %d: a ordem desalinhou' % (len(ES), len(D)))
+for (pt, v), es in zip(list(D.items()), ES):
+    if MARC.findall(pt) != MARC.findall(es):
+        sys.exit('marcadores diferentes:\n  %r\n  %r' % (pt, es))
+    if v[0] == '':
+        D[pt] = (es, v[1], v[2])
 repetidos = 0
 for pt, v in D.items():
     if pt in cont or pt in antigos:

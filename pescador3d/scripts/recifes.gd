@@ -4,7 +4,7 @@ extends Node3D
 
 const LOCAIS := [
     {"nome": "Recife do Leste", "centro": Vector2(425.0, -530.0), "raio": 22.0, "zona": "recife"},
-    {"nome": "Pedras do Norte", "centro": Vector2(-185.0, -35.0), "raio": 17.0, "zona": "recife"},
+    {"nome": "Pedras do Quebra-Quilha", "centro": Vector2(-185.0, -35.0), "raio": 17.0, "zona": "recife"},
     {"nome": "Banco das Cavalas", "centro": Vector2(110.0, -720.0), "raio": 52.0, "zona": "banco"},
     {"nome": "Baixo das Garoupas", "centro": Vector2(-72.0, -745.0), "raio": 28.0, "zona": "recife"},
     {"nome": "Canal das Sardinhas", "centro": Vector2(360.0, -100.0), "raio": 62.0, "zona": "banco"},

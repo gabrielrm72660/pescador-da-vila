@@ -4,13 +4,13 @@ extends Node3D
 ## Há também uma marca de águas seguras (esfera listrada) e uma amarela (cruz) no recife.
 ## v0.9.5 (manual IALA R1001, Região B): canal da Vila com boia de águas seguras na chegada e dois pares laterais
 ## numerados a partir do mar (1 e 3 verdes, 2 e 4 vermelhas); boia de perigo isolado (preta com faixa vermelha,
-## duas esferas pretas no topo, luz branca Fl(2) 5 s) junto às Pedras do Norte.
+## duas esferas pretas no topo, luz branca Fl(2) 5 s) junto às Pedras do Quebra-Quilha.
 ## Boiam nas ondas e, à noite, piscam com luz própria, visível de longe.
 ## v0.5.11: modelo novo (flutuador com defensa de borracha, torre treliçada com faixa de sinalização, painéis solares,
 ## lanterna com cesto, sinal de topo e número pintado) e material procedural de aço pintado gasto (shaders/boia.gdshader).
 const Mesclador = preload("res://scripts/mesclador.gd")
 const Recifes = preload("res://scripts/recifes.gd")
-const VILA_DO_PORTO := Vector2(150.0, -290.0)   # centro da ilha (ilha.gd): de onde vem quem passa pelas Pedras do Norte
+const VILA_DO_PORTO := Vector2(150.0, -290.0)   # centro da ilha (ilha.gd): de onde vem quem passa pelas Pedras do Quebra-Quilha
 
 const ESCALA := 1.45             # tamanho em relação a uma boia "de verdade": precisa ser vista do barco
 const DISTANCIA_PERTO := 420.0   # m: só as boias perto da câmera acompanham cada onda
@@ -72,12 +72,12 @@ func configurar(ilhas: Array, oceano: Node) -> void:
         _nova_boia(String(item["tipo"]), item["pos"], contador)
         contador += 1
 
-## v0.9.5: marcas de perigo nos recifes. Pedras do Norte: um baixio pequeno com água boa em volta, então vai uma
+## v0.9.5: marcas de perigo nos recifes. Pedras do Quebra-Quilha: um baixio pequeno com água boa em volta, então vai uma
 ## boia de perigo isolado (IALA), fundeada na borda das pedras do lado de quem vem da Vila do Porto.
 func posicoes_recifes() -> Array:
     var saida: Array = []
     for local in Recifes.LOCAIS:
-        if String(local["nome"]) != "Pedras do Norte":
+        if String(local["nome"]) != "Pedras do Quebra-Quilha":
             continue
         var c: Vector2 = local["centro"]
         var lado: Vector2 = (VILA_DO_PORTO - c).normalized()

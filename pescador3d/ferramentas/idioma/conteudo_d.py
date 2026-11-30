@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """v0.9.6: inglês do que entrou da v0.8.4 à v0.9.6 (livro do pescador, falas novas da v0.9.1, painel do cais,
-dormir, controles, save, desempenho). O beta 1.0 sai em português e inglês: espanhol e chinês ficam vazios ("")
-e o jogo mostra o português (espanhol) ou o inglês (chinês) no lugar. Os textos do horror completo (medo, óleo,
+dormir, controles, save, desempenho). Chinês fica vazio ("") e o jogo mostra o inglês no lugar. v0.9.10: o espanhol
+está em conteudo_d_es.py (mesma ordem) e o gerar.py preenche. Os textos do horror completo (medo, óleo,
 vela, patuá, sino de bordo, aberrantes, homem da capa) ficam para a 2.0 e não estão aqui."""
 
 def en(texto):
@@ -321,4 +321,6 @@ D = {
     "torneio amanhã": en("tournament tomorrow"),
     "torneio em %d dias": en("tournament in %d days"),
     "Encomenda rara: %d %s (%d/%d) · bônus R$ %d": en("Rare order: %d %s (%d/%d) · bonus R$ %d"),
+    # ================= v0.9.10 =================
+    "Você chegou ao destino marcado na carta.": en("You reached the destination marked on the chart."),
 }
