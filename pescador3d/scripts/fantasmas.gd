@@ -18,8 +18,19 @@ var mundo: Node                         # scripts/jogo.gd: distancia_da_costa(po
 var simulando: bool = false
 var desligados: bool = false            # v0.7.0: depois do final "luz" a bruma não traz mais vultos nem miragens
 var assombro: float = 0.0               # v0.8.7: o medo (scripts/assombro.gd). Alto: vultos também sem bruma, e eles CERCAM o barco
-const TEX_VULTO := "res://assets/texturas/bruma/vulto.png"   # v0.8.7: o barco-fantasma pintado (SpriteCook)
+const TEX_VULTO := "res://assets/texturas/bruma/vulto.png"   # v0.8.7: o barco-fantasma pintado (SpriteCook); v0.9.5: só o do Bento
 var _tex_vulto: Texture2D = null
+# v0.9.5: os vultos da bruma são barcos destruídos (SpriteCook, ferramentas/vultos_spritecook.py), sem névoa pintada.
+# Cada desenho já vem cortado na linha d'água. largura/altura em metros; lanterna = onde está a lanterna pintada
+# (x a partir do meio, positivo para o lado da popa; y acima da água).
+const VULTOS := [
+    {"tex": "res://assets/texturas/bruma/vulto_mastro.png", "largura": 13.11, "altura": 6.16, "lanterna": Vector2(6.20, 2.34)},
+    {"tex": "res://assets/texturas/bruma/vulto_afundado.png", "largura": 10.96, "altura": 5.92, "lanterna": Vector2(5.23, 1.99)},
+    {"tex": "res://assets/texturas/bruma/vulto_esqueleto.png", "largura": 13.26, "altura": 4.63, "lanterna": Vector2(6.36, 2.87)},
+]
+const AFUNDA_VULTO := 0.25              # m: o pé do desenho fica um pouco abaixo da água (as ondas não mostram o corte)
+var _tex_vultos: Array = []
+var _ultimo_vulto: int = -1
 const PROA_DO_DESENHO := -1.0           # para que lado a proa aponta na pintura (-1 esquerda, 1 direita): o cartaz espelha
 
 var _vultos: Array = []                 # {no, luz, dir: Vector3, vel, vida, alfa, desfazendo, fase}
@@ -103,7 +114,22 @@ func _nascer_vulto() -> void:
         return
 
 ## Um barco de pesca de caixotes: casco, proa, cabine, mastro e uma lâmpada fraca na popa.
-func _construir_barco_fantasma() -> Node3D:
+## v0.9.5: sem argumento sorteia um dos barcos destruídos (nunca o mesmo duas vezes seguidas); bento = true é o
+## barco do Bento (o desenho antigo, inteiro), que a história usa no encontro do sino.
+func _construir_barco_fantasma(bento: bool = false) -> Node3D:
+    if not bento:
+        if _tex_vultos.is_empty():
+            for d in VULTOS:
+                if ResourceLoader.exists(String(d["tex"])):
+                    var dd: Dictionary = (d as Dictionary).duplicate()
+                    dd["textura"] = load(String(d["tex"]))
+                    _tex_vultos.append(dd)
+        if not _tex_vultos.is_empty():
+            var k: int = randi() % _tex_vultos.size()
+            if _tex_vultos.size() > 1 and k == _ultimo_vulto:
+                k = (k + 1) % _tex_vultos.size()
+            _ultimo_vulto = k
+            return _construir_destrocado(_tex_vultos[k])
     if _tex_vulto == null and ResourceLoader.exists(TEX_VULTO):
         _tex_vulto = load(TEX_VULTO)
     if _tex_vulto != null:
@@ -163,6 +189,42 @@ func _construir_vulto_pintado() -> Node3D:
     lampada.material_override = _material_lampada()
     lampada.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     lampada.position = Vector3(0.0, 2.2, 0.0)
+    raiz.add_child(lampada)
+    return raiz
+
+## v0.9.5: barco destruído pintado: cartaz que olha para a câmera (gira só em Y), cortado na linha d'água.
+## A luz quente fica em cima da lanterna pintada (ver _mover_vultos: acompanha o espelhamento do desenho).
+func _construir_destrocado(d: Dictionary) -> Node3D:
+    var raiz := Node3D.new()
+    var mat := StandardMaterial3D.new()
+    mat.albedo_texture = d["textura"]
+    mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+    mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+    mat.albedo_color = Color(1, 1, 1, 0)
+    raiz.set_meta("material", mat)
+    raiz.set_meta("pintado", true)
+    raiz.set_meta("lanterna", d["lanterna"])
+    var largura: float = float(d["largura"])
+    var altura: float = float(d["altura"])
+    var quadro := MeshInstance3D.new()
+    var q := QuadMesh.new()
+    q.size = Vector2(largura, altura)
+    q.center_offset = Vector3(0, altura * 0.5 - AFUNDA_VULTO, 0)
+    quadro.mesh = q
+    quadro.material_override = mat
+    quadro.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    raiz.add_child(quadro)
+    var lampada := MeshInstance3D.new()
+    lampada.name = "Lampada"
+    var quad := QuadMesh.new()
+    quad.size = Vector2(1.8, 1.8)
+    lampada.mesh = quad
+    lampada.material_override = _material_lampada()
+    lampada.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    var lan: Vector2 = d["lanterna"]
+    lampada.position = Vector3(lan.x, lan.y - AFUNDA_VULTO, 0.0)
     raiz.add_child(lampada)
     return raiz
 
@@ -226,6 +288,14 @@ func _mover_vultos(delta: float, forcar_sumir: bool) -> void:
                 var espelhar: bool = lado_tela != 0.0 and lado_tela != PROA_DO_DESENHO
                 mat.uv1_scale = Vector3(-1.0 if espelhar else 1.0, 1.0, 1.0)
                 mat.uv1_offset = Vector3(1.0 if espelhar else 0.0, 0.0, 0.0)
+                if no.has_meta("lanterna"):                    # v0.9.5: a luz acompanha a lanterna pintada
+                    var lan: Vector2 = no.get_meta("lanterna")
+                    var direita: Vector3 = cam.global_transform.basis.x
+                    direita.y = 0.0
+                    direita = direita.normalized()
+                    var lamp_n: Node3D = v.lampada
+                    lamp_n.global_position = no.global_position + direita * lan.x * (-1.0 if espelhar else 1.0) \
+                            + Vector3.UP * (lan.y - AFUNDA_VULTO)
             var nevoa: float = smoothstep(20.0, 140.0, d) * 0.55
             mat.albedo_color = Color(Color(1, 1, 1).lerp(cor_nevoa * 1.6, nevoa), 0.92 * float(v.alfa) * visivel)
         else:

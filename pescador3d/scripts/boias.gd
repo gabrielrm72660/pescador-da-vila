@@ -2,10 +2,15 @@ extends Node3D
 ## Boias de sinalização náutica na entrada da baía (balizamento IALA-B, o do Brasil):
 ## entrando no porto, a vermelha (cone) fica a boreste, a verde (cilindro) a bombordo.
 ## Há também uma marca de águas seguras (esfera listrada) e uma amarela (cruz) no recife.
+## v0.9.5 (manual IALA R1001, Região B): canal da Vila com boia de águas seguras na chegada e dois pares laterais
+## numerados a partir do mar (1 e 3 verdes, 2 e 4 vermelhas); boia de perigo isolado (preta com faixa vermelha,
+## duas esferas pretas no topo, luz branca Fl(2) 5 s) junto às Pedras do Norte.
 ## Boiam nas ondas e, à noite, piscam com luz própria, visível de longe.
 ## v0.5.11: modelo novo (flutuador com defensa de borracha, torre treliçada com faixa de sinalização, painéis solares,
 ## lanterna com cesto, sinal de topo e número pintado) e material procedural de aço pintado gasto (shaders/boia.gdshader).
 const Mesclador = preload("res://scripts/mesclador.gd")
+const Recifes = preload("res://scripts/recifes.gd")
+const VILA_DO_PORTO := Vector2(150.0, -290.0)   # centro da ilha (ilha.gd): de onde vem quem passa pelas Pedras do Norte
 
 const ESCALA := 1.45             # tamanho em relação a uma boia "de verdade": precisa ser vista do barco
 const DISTANCIA_PERTO := 420.0   # m: só as boias perto da câmera acompanham cada onda
@@ -32,13 +37,17 @@ const TIPOS := {
     "bombordo": {"cor": Color(0.07, 0.50, 0.24), "luz": Color(0.12, 1.0, 0.34), "periodo": 4.0, "aceso": 0.9},
     "seguro": {"cor": Color(0.80, 0.14, 0.11), "luz": Color(1.0, 0.97, 0.86), "periodo": 8.0, "aceso": 4.0},
     "especial": {"cor": Color(0.92, 0.72, 0.10), "luz": Color(1.0, 0.80, 0.12), "periodo": 5.0, "aceso": 0.9},
+    # lampejos: [início, duração] dentro do período (quando há mais de um lampejo por ciclo)
+    "perigo": {"cor": Color(0.07, 0.07, 0.08), "luz": Color(1.0, 0.97, 0.86), "periodo": 5.0, "aceso": 0.5,
+            "lampejos": [[0.0, 0.5], [1.0, 0.5]]},
 }
+const VERMELHO_PERIGO := Color(0.78, 0.13, 0.10)
 
 var dados_radar: Array = []      # {mundo: Vector2, cor: Color}: o radar do HUD desenha pontinhos
 var _boias: Array = []
 var barco: Node3D = null
 var _oceano: Node = null
-var _numeros: Dictionary = {"boreste": 0, "bombordo": -1, "seguro": 0, "especial": 0}
+var _numeros: Dictionary = {"boreste": 0, "bombordo": -1, "seguro": 0, "especial": 0, "perigo": 0}
 var _halo: Texture2D
 var _tempo: float = 0.0
 var _noite: float = 0.0
@@ -50,7 +59,7 @@ func configurar(ilhas: Array, oceano: Node) -> void:
         no.queue_free()
     _boias.clear()
     dados_radar.clear()
-    _numeros = {"boreste": 0, "bombordo": -1, "seguro": 0, "especial": 0}
+    _numeros = {"boreste": 0, "bombordo": -1, "seguro": 0, "especial": 0, "perigo": 0}
     _halo = _criar_halo()
     var contador: int = 0
     for ilha in ilhas:
@@ -59,6 +68,22 @@ func configurar(ilhas: Array, oceano: Node) -> void:
         for item in ilha.posicoes_boias():
             _nova_boia(String(item["tipo"]), item["pos"], contador)
             contador += 1
+    for item in posicoes_recifes():
+        _nova_boia(String(item["tipo"]), item["pos"], contador)
+        contador += 1
+
+## v0.9.5: marcas de perigo nos recifes. Pedras do Norte: um baixio pequeno com água boa em volta, então vai uma
+## boia de perigo isolado (IALA), fundeada na borda das pedras do lado de quem vem da Vila do Porto.
+func posicoes_recifes() -> Array:
+    var saida: Array = []
+    for local in Recifes.LOCAIS:
+        if String(local["nome"]) != "Pedras do Norte":
+            continue
+        var c: Vector2 = local["centro"]
+        var lado: Vector2 = (VILA_DO_PORTO - c).normalized()
+        var p: Vector2 = c + lado * (float(local["raio"]) + 2.0)
+        saida.append({"tipo": "perigo", "pos": Vector3(p.x, 0.0, p.y)})
+    return saida
 
 func _nova_boia(tipo: String, pos: Vector3, indice: int) -> void:
     var d: Dictionary = TIPOS[tipo]
@@ -116,9 +141,14 @@ func _nova_boia(tipo: String, pos: Vector3, indice: int) -> void:
     raiz.add_child(brilho)
     _pintar_numero(raiz, tipo)
     _boias.append({"no": raiz, "tipo": tipo, "luz": material_luz, "brilho": brilho, "periodo": float(d["periodo"]),
-            "aceso": float(d["aceso"]), "fase": fmod(float(indice) * 1.37, float(d["periodo"])), "y": 0.0, "rx": 0.0, "rz": 0.0,
+            "aceso": float(d["aceso"]), "lampejos": d.get("lampejos", []), "fase": fmod(float(indice) * 1.37, float(d["periodo"])), "y": 0.0, "rx": 0.0, "rz": 0.0,
             "ancora": Vector2(pos.x, pos.z), "desl": Vector2.ZERO, "vel": Vector2.ZERO, "inc": Vector2.ZERO, "vinc": Vector2.ZERO})
-    dados_radar.append({"mundo": Vector2(pos.x, pos.z), "cor": Color(d["luz"]) if tipo != "seguro" else Color(0.95, 0.92, 0.85)})
+    var cor_radar: Color = Color(d["luz"])
+    if tipo == "seguro":
+        cor_radar = Color(0.95, 0.92, 0.85)
+    elif tipo == "perigo":
+        cor_radar = Color(1.0, 0.35, 0.28)
+    dados_radar.append({"mundo": Vector2(pos.x, pos.z), "cor": cor_radar})
     _acomodar(_boias[_boias.size() - 1], 0.0)
 
 ## À noite (0 a 1) as luzes passam a piscar.
@@ -141,7 +171,11 @@ func _process(delta: float) -> void:
         if dist < DISTANCIA_PERTO:
             _acomodar(b, delta)
         if pisca and _noite > 0.02:
-            var ligada: bool = fmod(_tempo + float(b["fase"]), float(b["periodo"])) < float(b["aceso"])
+            var t_ciclo: float = fmod(_tempo + float(b["fase"]), float(b["periodo"]))
+            var ligada: bool = t_ciclo < float(b["aceso"])
+            for l in b["lampejos"]:
+                if t_ciclo >= float(l[0]) and t_ciclo < float(l[0]) + float(l[1]):
+                    ligada = true
             (b["luz"] as StandardMaterial3D).emission_energy_multiplier = (8.0 * _noite) if ligada else 0.0
             var halo: Sprite3D = b["brilho"]
             halo.visible = ligada
@@ -412,7 +446,20 @@ func _malha(tipo: String) -> ArrayMesh:
     faixa.bottom_radius = lerpf(base_r, topo_r, (1.35 - y0) / (y1 - y0)) + 0.02
     faixa.height = 0.85
     faixa.radial_segments = 20
-    pecas.append(_peca(faixa, Transform3D(Basis(), Vector3(0.0, 1.775, 0.0)), cor if tipo != "seguro" else branco, PINTADO))
+    var cor_faixa: Color = cor
+    if tipo == "seguro":
+        cor_faixa = branco
+    elif tipo == "perigo":
+        cor_faixa = VERMELHO_PERIGO                   # perigo isolado: preta com faixa larga vermelha
+    var peca_faixa: Array = _peca(faixa, Transform3D(Basis(), Vector3(0.0, 1.775, 0.0)), cor_faixa, PINTADO)
+    if tipo == "seguro":                              # v0.9.5: águas seguras: listras verticais também na torre
+        var cf: PackedColorArray = peca_faixa[0][Mesh.ARRAY_COLOR]
+        var vf: PackedVector3Array = peca_faixa[0][Mesh.ARRAY_VERTEX]
+        for i in vf.size():
+            var gomo_f: int = int(floor((atan2(vf[i].z, vf[i].x) + PI) / (TAU / 8.0))) % 2
+            cf[i] = Color(cor, PINTADO) if gomo_f == 0 else Color(branco, PINTADO)
+        peca_faixa[0][Mesh.ARRAY_COLOR] = cf
+    pecas.append(peca_faixa)
     if tipo == "especial":
         var listra := CylinderMesh.new()
         listra.top_radius = faixa.top_radius + 0.005
@@ -451,7 +498,7 @@ func _malha(tipo: String) -> ArrayMesh:
     tampa.radial_segments = 12
     pecas.append(_peca(tampa, Transform3D(Basis(), Vector3(0.0, 3.45, 0.0)), escuro, GALVANIZADO))
     # mastro do sinal de topo
-    pecas.append(_barra(Vector3(0.0, 3.47, 0.0), Vector3(0.0, 3.72, 0.0), 0.035, escuro, GALVANIZADO))
+    pecas.append(_barra(Vector3(0.0, 3.47, 0.0), Vector3(0.0, 4.2 if tipo == "perigo" else 3.72, 0.0), 0.035, escuro, GALVANIZADO))
     # sinal de topo: lata verde, cone vermelho, esfera (águas seguras), cruz amarela
     match tipo:
         "bombordo":
@@ -475,6 +522,14 @@ func _malha(tipo: String) -> ArrayMesh:
             bola.radial_segments = 12
             bola.rings = 6
             pecas.append(_peca(bola, Transform3D(Basis(), Vector3(0.0, 3.95, 0.0)), Color(0.80, 0.14, 0.11), PINTADO))
+        "perigo":                                    # duas esferas pretas, uma sobre a outra
+            for k in 2:
+                var esf := SphereMesh.new()
+                esf.radius = 0.2
+                esf.height = 0.4
+                esf.radial_segments = 12
+                esf.rings = 6
+                pecas.append(_peca(esf, Transform3D(Basis(), Vector3(0.0, 3.92 + 0.46 * float(k), 0.0)), cor, PINTADO))
         "especial":
             for sinal in [-1.0, 1.0]:
                 var barra := BoxMesh.new()

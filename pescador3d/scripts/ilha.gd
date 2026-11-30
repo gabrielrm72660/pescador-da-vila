@@ -1940,9 +1940,14 @@ func posicoes_boias() -> Array:
     var frente: Vector2 = Vector2(-centro.x, -centro.z).normalized()
     var lado: Vector2 = Vector2(-frente.y, frente.x)
     var saida: Array = []
-    for sinal in [-1.0, 1.0]:                                          # -1: boreste (vermelha); +1: bombordo (verde)
-        var local: Vector2 = _agua_para_boia(frente * 150.0 + lado * (30.0 * float(sinal)), frente)
-        saida.append({"tipo": "boreste" if sinal < 0.0 else "bombordo", "pos": Vector3(centro.x + local.x, 0.0, centro.z + local.y)})
+    # v0.9.5 (IALA Região B): quem chega do mar acha primeiro a boia de águas seguras (o começo do canal) e depois
+    # dois pares laterais, numerados a partir do mar: verde ímpar a bombordo, vermelha par a boreste.
+    var seguro: Vector2 = _agua_para_boia(frente * 300.0, frente)
+    saida.append({"tipo": "seguro", "pos": Vector3(centro.x + seguro.x, 0.0, centro.z + seguro.y)})
+    for dist in [230.0, 150.0]:
+        for sinal in [1.0, -1.0]:                                      # +1: bombordo (verde); -1: boreste (vermelha)
+            var local: Vector2 = _agua_para_boia(frente * dist + lado * (30.0 * float(sinal)), frente)
+            saida.append({"tipo": "boreste" if sinal < 0.0 else "bombordo", "pos": Vector3(centro.x + local.x, 0.0, centro.z + local.y)})
     return saida
 
 ## Empurra o ponto (coordenadas locais) para longe da ilha até haver água funda o bastante para a boia.

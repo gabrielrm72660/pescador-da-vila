@@ -20,7 +20,7 @@ signal consertar_pressed
 signal idioma_mudou
 signal conversar_pressed(id: String)    # v0.6.0: botão "Conversar" do cais
 signal dialogo_terminou                 # v0.6.0: acabou a conversa com o NPC do cais
-signal noite_pressed(o_que: String)     # v0.8.7: aba Noite do cais: "oleo", "vela", "patua", "sino", "aberrantes"
+signal noite_pressed(o_que: String)     # v0.8.7: aba Noite do cais: "oleo", "vela", "patua", "sino", "aberrantes"; v0.9.5: "dormir"
 
 const HudPintado = preload("res://scripts/hud.gd")
 const CartaMapa = preload("res://scripts/mapa_cartografico.gd")
@@ -734,6 +734,12 @@ func _preencher_noite(n: Dictionary) -> void:
     var precos: Dictionary = n.get("precos", {})
     var oleo: float = float(n.get("oleo", 1.0))
     var p_oleo: int = int(n.get("preco_oleo", 0))
+    # v0.9.5: dormir no porto. Em casa (Vila do Porto) é de graça; nos outros portos, a pousada cobra.
+    var p_dormir: int = int(n.get("preco_dormir", 0))
+    var onde: String = T.t("Em casa") if bool(n.get("em_casa", false)) else T.t("Na pousada do porto")
+    var ate: String = T.t("até o amanhecer (6h)") if bool(n.get("dormir_de_noite", false)) else T.t("até o entardecer (18h)")
+    _porto_situacao("dormir", "%s: %s" % [onde, ate],
+            T.t("Dormir") if p_dormir <= 0 else T.t("Dormir · R$ %d") % p_dormir, dinheiro >= p_dormir)
     if oleo >= 0.99:
         _porto_situacao("oleo", "✓  " + T.t("Lanterna cheia de óleo"), "", false, true)
     else:
@@ -895,6 +901,8 @@ func _construir_porto() -> void:
     noite.add_theme_constant_override("separation", 2)
     noite.custom_minimum_size = Vector2(0, 280)
     var DIR_IC := "res://assets/texturas/bruma/icone_%s.png"
+    noite.add_child(_linha_porto("dormir", "Dormir", "mar", 59.0, func(): noite_pressed.emit("dormir")))   # v0.9.5
+    noite.add_child(_fio_porto())
     noite.add_child(_linha_porto("oleo", "Óleo", "ouro", 61.0, func(): noite_pressed.emit("oleo"), DIR_IC % "oleo"))
     noite.add_child(_fio_porto())
     noite.add_child(_linha_porto("vela", "Vela", "ocre", 63.0, func(): noite_pressed.emit("vela"), DIR_IC % "vela"))

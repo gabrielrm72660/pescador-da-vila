@@ -131,7 +131,7 @@ func _process(delta: float) -> void:
         jogo.abrir_falas(falas)
 
 func _criar_bento() -> void:
-    _barco_bento = jogo.fantasmas._construir_barco_fantasma()
+    _barco_bento = jogo.fantasmas._construir_barco_fantasma(true)   # v0.9.5: o barco do Bento é o desenho antigo, inteiro
     _barco_bento.name = "BarcoDoBento"
     _barco_bento.position = SINO_POS
     _barco_bento.rotation.y = 1.2

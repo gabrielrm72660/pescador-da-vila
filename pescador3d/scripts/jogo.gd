@@ -505,7 +505,7 @@ func _diagnostico_navegacao() -> void:
     var superficie: float = oceano.altura_em(pos)
     var distancia_porto: float = _ilha_do_cais_mais_perto().distancia_do_cais(pos)
     var mensagem: String = "DIAG: %.1f nós · água %.1fm · fundo %.1fm · cais %.0fm" % [barco.nos(), superficie, fundo, distancia_porto]
-    print("[BRUMA v0.9.4] ", mensagem, " | FPS=", Engine.get_frames_per_second(), " | Cardumes=", cardumes.lista.size())
+    print("[BRUMA v0.9.5] ", mensagem, " | FPS=", Engine.get_frames_per_second(), " | Cardumes=", cardumes.lista.size())
     interface.aviso(mensagem)
 
 ## v0.7.9: buzina náutica [H]. Um toque por vez (não empilha enquanto ainda soa).
@@ -918,19 +918,73 @@ func _atualizar_porto() -> void:
 const PRECO_VELA := 5
 const PRECO_PATUA := 150
 const PRECO_SINO := 260
+const PRECO_POUSADA := 15        # v0.9.5: dormir fora de casa (na Vila do Porto é de graça)
+var _dormindo: bool = false
 func _dados_noite() -> Dictionary:
     var comprador: bool = _comprador_presente()
     return {"oleo": assombro.oleo, "preco_oleo": assombro.preco_oleo(), "vela": assombro.vela, "tem_capela": ilha.nome in ["Vila do Porto", "Ilha de São Pedro"],
             "patua": assombro.patua, "vende_patua": ilha.nome == "Ilha de São Pedro", "sino": assombro.sino, "vende_sino": ilha.nome == "Vila do Porto",
             "aberrantes": porao.n_aberrantes(), "comprador": comprador,
             "valor_aberrantes": economia.valor_porao(porao, cardumes, 1.0, clima.hora, {}, true) if comprador else 0,
-            "dinheiro": dinheiro, "precos": {"vela": PRECO_VELA, "patua": PRECO_PATUA, "sino": PRECO_SINO}}
+            "dinheiro": dinheiro, "precos": {"vela": PRECO_VELA, "patua": PRECO_PATUA, "sino": PRECO_SINO},
+            "em_casa": ilha.nome == "Vila do Porto", "preco_dormir": _preco_dormir(), "dormir_de_noite": _dormir_de_noite()}
+
+## v0.9.5: dormir no porto. De noite (das 17h às 5h) acorda às 6h; de dia, cochila até as 18h (para pescar de noite).
+func _dormir_de_noite() -> bool:
+    return clima.hora >= 17.0 or clima.hora < 5.0
+
+func _preco_dormir() -> int:
+    return 0 if ilha.nome == "Vila do Porto" else PRECO_POUSADA
+
+func dormir() -> void:
+    if not atracado or _dormindo or interface.dialogo_ativo():
+        return
+    var preco: int = _preco_dormir()
+    if dinheiro < preco:
+        interface.aviso(Idioma.t("Sem dinheiro para a pousada (R$ %d).") % preco)
+        return
+    _dormindo = true
+    dinheiro -= preco
+    var de_noite: bool = _dormir_de_noite()
+    var alvo: float = 6.0 if de_noite else 18.0
+    var horas: float = fposmod(alvo - float(clima.hora), 24.0)
+    var camada := CanvasLayer.new()
+    camada.layer = 70
+    add_child(camada)
+    var veu := ColorRect.new()
+    veu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    veu.mouse_filter = Control.MOUSE_FILTER_STOP
+    veu.color = Color(0.01, 0.02, 0.03, 0.0)
+    camada.add_child(veu)
+    var tw := create_tween()
+    tw.tween_property(veu, "color:a", 1.0, 0.9)
+    tw.tween_callback(func():
+        clima.avancar(horas)
+        clima.pular_transicoes()
+        assombro.valor = 0.0                         # dormiu em terra: o medo passa
+        if fantasmas != null:
+            fantasmas.limpar()
+        _atualizar_porto())
+    tw.tween_interval(0.7)
+    tw.tween_property(veu, "color:a", 0.0, 1.1)
+    tw.tween_callback(func():
+        camada.queue_free()
+        _dormindo = false
+        var onde: String = Idioma.t("em casa") if preco == 0 else Idioma.t("na pousada")
+        if de_noite:
+            interface.aviso(Idioma.t("Você dormiu %s. Amanheceu.") % onde)
+        else:
+            interface.aviso(Idioma.t("Você cochilou %s. Já é fim de tarde.") % onde)
+        salvar())
 
 func _comprar_noite(o_que: String) -> void:
     if not atracado:
         return
     var preco: int = 0
     match o_que:
+        "dormir":                                      # v0.9.5
+            dormir()
+            return
         "oleo":
             preco = assombro.preco_oleo()
             if preco <= 0 or dinheiro < preco:
