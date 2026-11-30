@@ -16,6 +16,8 @@ uniform float velocidade_ondas : hint_range(0.0, 3.0, 0.05) = 0.75;
 uniform float quantidade_espuma : hint_range(0.0, 1.0, 0.01) = 0.45;
 uniform float agitacao_mar : hint_range(0.0, 1.0, 0.01) = 0.36;
 uniform float tempestade_nivel : hint_range(0.0, 1.0, 0.01) = 0.0;
+uniform float vaga_tempestade = 0.0;          // v0.9.7: amplitude relativa da vaga longa do temporal (scripts/oceano.gd "vaga")
+const float K_VAGA = 0.055;
 uniform float cobertura : hint_range(0.0, 1.0, 0.01) = 0.0;     // ceu coberto (nublado, chuva, temporal): esfria e escurece a agua (enviada por scripts/clima.gd)
 uniform float chuva_mar : hint_range(0.0, 1.0, 0.01) = 0.0;     // chuva batendo na agua: aneis de gota e superficie picada (idem)
 // Proteção costeira: mesma interpolação em scripts/oceano.gd.
@@ -107,7 +109,8 @@ float onda(vec2 p, float t) {
     float marola = (0.08 + 0.18 * agitacao_mar) * sin(dot(p, w * 0.145) - t * 1.38);
     float cruzada = 0.13 * sin(dot(p, cruz * 0.11 + w * 0.05) - t * 1.11 + 0.8);
     float swell_transversal = 0.12 * agitacao_mar * sin(dot(p, cruz * 0.062 + w * 0.014) - t * 0.54 + 2.3);
-    return grupo * longo + marola + cruzada + swell_transversal;
+    float tormenta = vaga_tempestade * sin(dot(p, w * K_VAGA) - t * 0.52 + 0.4);
+    return grupo * longo + marola + cruzada + swell_transversal + tormenta;
 }
 
 // v0.9.0: ondas de Gerstner. A mesma soma de onda(), mas a água também anda para os lados (vai e vem): os vértices
@@ -126,12 +129,13 @@ vec3 gerstner(vec2 p, float t, float A) {
     vec2 v1 = swell * 0.100, v2 = k2, v3 = w * 0.145, v4 = k4, v5 = k5;
     float f1 = dot(p, v1) - t * 0.79, f2 = dot(p, v2) - t * 0.59 + 1.7, f3 = dot(p, v3) - t * 1.38;
     float f4 = dot(p, v4) - t * 1.11 + 0.8, f5 = dot(p, v5) - t * 0.54 + 2.3;
-    float ingreme = A * (a1 * length(v1) + a2 * length(v2) + a3 * length(v3) + a4 * length(v4) + a5 * length(v5));
+    float a6 = vaga_tempestade, f6 = dot(p, w * K_VAGA) - t * 0.52 + 0.4;
+    float ingreme = A * (a1 * length(v1) + a2 * length(v2) + a3 * length(v3) + a4 * length(v4) + a5 * length(v5) + a6 * K_VAGA);
     float q = picos * min(1.0, 0.85 / max(picos * ingreme, 0.0001));        // nunca deixa a crista dobrar sobre si
     vec2 d = q * A * (a1 * normalize(v1) * cos(f1) + a2 * normalize(v2) * cos(f2) + a3 * normalize(v3) * cos(f3)
-                    + a4 * normalize(v4) * cos(f4) + a5 * normalize(v5) * cos(f5));
+                    + a4 * normalize(v4) * cos(f4) + a5 * normalize(v5) * cos(f5) + a6 * w * cos(f6));
     float c = 1.0 - q * A * (a1 * length(v1) * sin(f1) + a2 * length(v2) * sin(f2) + a3 * length(v3) * sin(f3)
-                    + a4 * length(v4) * sin(f4) + a5 * length(v5) * sin(f5));
+                    + a4 * length(v4) * sin(f4) + a5 * length(v5) * sin(f5) + a6 * K_VAGA * sin(f6));
     return vec3(d, c);
 }
 
@@ -153,7 +157,8 @@ vec2 inclinacao_onda(vec2 p, float t) {
     vec2 dh = grupo * derivada_longa + longo * derivada_grupo
              + (0.08 + 0.18 * agitacao_mar) * cos(dot(p, w * 0.145) - t * 1.38) * w * 0.145
              + 0.13 * cos(dot(p, k4) - t * 1.11 + 0.8) * k4
-             + 0.12 * agitacao_mar * cos(dot(p, k5) - t * 0.54 + 2.3) * k5;
+             + 0.12 * agitacao_mar * cos(dot(p, k5) - t * 0.54 + 2.3) * k5
+             + vaga_tempestade * cos(dot(p, w * K_VAGA) - t * 0.52 + 0.4) * w * K_VAGA;
     // A transição costeira também altera a normal das ondas, não só sua altura.
     float d = 99999.0;
     vec2 radial = vec2(0.0);
@@ -380,7 +385,12 @@ void fragment() {
                         * (0.55 + 0.45 * detalhe);
     espuma = max(espuma, quebra_crista);
     // v0.9.0: onde a crista de Gerstner se aperta (compressão baixa) a onda está quase quebrando: espuma na ponta
-    espuma = max(espuma, smoothstep(0.42, 0.12, compressao) * (0.25 + 0.75 * agitacao_mar) * (0.6 + 0.4 * detalhe));
+    // v0.9.7: no temporal a crista quebra para a frente: a espuma escorre pela face que desce a favor do vento
+    float face_frente = smoothstep(-0.15, 0.55, -dot(normalize(pendente + vec2(0.00001)), vento));
+    float quebra_gerstner = smoothstep(0.42, 0.12, compressao) * (0.25 + 0.75 * agitacao_mar) * (0.6 + 0.4 * detalhe);
+    quebra_gerstner *= mix(1.0, 0.25 + 1.15 * face_frente, tempestade_nivel);
+    quebra_gerstner = max(quebra_gerstner, smoothstep(0.55, 0.20, compressao) * face_frente * tempestade_nivel * 0.85);
+    espuma = max(espuma, quebra_gerstner);
     // em volta do casco e no rastro a espuma e batida, cheia: manchas macias em vez de fios de renda
     float batida = max(max(casco * (0.45 + 0.55 * barco_vel), bigode * avante * 0.85), esteira * 0.9);
     batida = max(batida, proa_espuma * avante * (0.30 + 0.62 * impacto_proa));
@@ -408,6 +418,9 @@ void fragment() {
         base = mix(base, cor_nevoa.rgb, veu * 0.82);
     }
 
+    // v0.9.7: luz verde atravessando o topo das cristas altas (mais forte no temporal, onde elas sobem)
+    float sss = smoothstep(0.55, 1.35, altura_crista) * smoothstep(0.75, 0.25, compressao) * (1.0 - espuma);
+    base += vec3(0.03, 0.17, 0.12) * sss * (0.35 + 0.65 * tempestade_nivel);
     // Céu carregado escurece a cor sem desligar a espuma do temporal.
     base *= mix(vec3(1.0), vec3(0.67, 0.77, 0.83), tempestade_nivel * 0.78);
     // Ceu coberto (nublado, chuva): a agua perde o verde-turquesa, esfria para cinza-azulado e escurece um pouco.

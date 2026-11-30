@@ -22,17 +22,20 @@ static func t(texto: String) -> String:
         return texto
     var antiga = TABELA.get(texto)              # [es, en]
     var nova = Conteudo.TABELA.get(texto)       # [es, en, zh]
+    # v0.9.6/0.9.7: textos novos podem ter só o inglês ("" nas outras): espanhol mostra o português, chinês o inglês
     if lingua == "es":
         if antiga != null:
             return String(antiga[0])
-        return String(nova[0]) if nova != null else texto
+        return String(nova[0]) if nova != null and String(nova[0]) != "" else texto
     if lingua == "en":
         if antiga != null:
             return String(antiga[1])
-        return String(nova[1]) if nova != null else texto
+        return String(nova[1]) if nova != null and String(nova[1]) != "" else texto
     # zh
     if nova != null:
-        return String(nova[2])
+        if String(nova[2]) != "":
+            return String(nova[2])
+        return String(nova[1]) if String(nova[1]) != "" else texto
     var zh = Chines.TABELA.get(texto)
     if zh != null:
         return String(zh)

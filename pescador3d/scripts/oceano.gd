@@ -147,6 +147,12 @@ func _saia(vertices: PackedVector3Array, indices: PackedInt32Array, meio: float,
             vertices.append(p0 + Vector3(0.0, -SAIA, 0.0))
             indices.append_array([b, b + 1, b + 2, b, b + 2, b + 3, b, b + 2, b + 1, b, b + 3, b + 2])
 
+## v0.9.7: a vaga da tempestade (6º trem): onda longa (~115 m) que só existe no temporal. 0 fora dele.
+## Amplitude relativa (como a1..a5); quem atualiza é _process (vem de tempestade_nivel). Igual a "vaga_tempestade" do shader.
+const K_VAGA := 0.055                 # número de onda: comprimento 2π/0,055 ≈ 114 m
+const A_VAGA := 0.55                  # amplitude relativa no auge do temporal
+static var vaga: float = 0.0
+
 ## Cinco trens de onda. As duas primeiras sao ondas longas; as outras respondem
 ## mais ao vento. Grupo de ondas modula a amplitude, como series de marulhos reais.
 static func onda(p: Vector2, t: float, vento: Vector2, forca: float) -> float:
@@ -159,7 +165,8 @@ static func onda(p: Vector2, t: float, vento: Vector2, forca: float) -> float:
     var marola: float = (0.08 + 0.18 * forca) * sin(p.dot(w * 0.145) - t * 1.38)
     var cruzada: float = 0.13 * sin(p.dot(cruz * 0.11 + w * 0.05) - t * 1.11 + 0.8)
     var swell_transversal: float = 0.12 * forca * sin(p.dot(cruz * 0.062 + w * 0.014) - t * 0.54 + 2.3)
-    return grupo * longo + marola + cruzada + swell_transversal
+    var tormenta: float = vaga * sin(p.dot(w * K_VAGA) - t * 0.52 + 0.4)
+    return grupo * longo + marola + cruzada + swell_transversal + tormenta
 
 ## Mesmo envelope usado no shader; a diferença é calculada no ponto do mundo,
 ## e não apenas na posição do barco, evitando a malha mover toda por igual.
@@ -217,10 +224,12 @@ static func gerstner(p: Vector2, t: float, vento: Vector2, forca: float, A: floa
     var f3: float = p.dot(v3) - t * 1.38
     var f4: float = p.dot(v4) - t * 1.11 + 0.8
     var f5: float = p.dot(v5) - t * 0.54 + 2.3
-    var ingreme: float = A * (a1 * l1 + a2 * l2 + a3 * l3 + a4 * l4 + a5 * l5)
+    var a6: float = vaga
+    var f6: float = p.dot(w * K_VAGA) - t * 0.52 + 0.4
+    var ingreme: float = A * (a1 * l1 + a2 * l2 + a3 * l3 + a4 * l4 + a5 * l5 + a6 * K_VAGA)
     var q: float = q_base * minf(1.0, 0.85 / maxf(q_base * ingreme, 0.0001))
-    var d: Vector2 = a1 * swell * cos(f1) + a2 * (v2 / l2) * cos(f2) + a3 * w * cos(f3) + a4 * (v4 / l4) * cos(f4) + a5 * (v5 / l5) * cos(f5)
-    var c: float = a1 * l1 * sin(f1) + a2 * l2 * sin(f2) + a3 * l3 * sin(f3) + a4 * l4 * sin(f4) + a5 * l5 * sin(f5)
+    var d: Vector2 = a1 * swell * cos(f1) + a2 * (v2 / l2) * cos(f2) + a3 * w * cos(f3) + a4 * (v4 / l4) * cos(f4) + a5 * (v5 / l5) * cos(f5) + a6 * w * cos(f6)
+    var c: float = a1 * l1 * sin(f1) + a2 * l2 * sin(f2) + a3 * l3 * sin(f3) + a4 * l4 * sin(f4) + a5 * l5 * sin(f5) + a6 * K_VAGA * sin(f6)
     return Vector3(d.x * q * A, d.y * q * A, 1.0 - q * A * c)
 
 ## O ponto de repouso p0 da água que, deslocado, cai em xz (o inverso do deslocamento, por 3 aproximações).
@@ -328,6 +337,7 @@ func resetar_mar() -> void:
     modo_mar = 0
     agitacao = 0.48
     tempestade_nivel = 0.0
+    vaga = 0.0
     _em_tempestade = false
     _tempestade_teste = false
     _clima_manual = 0
@@ -369,12 +379,14 @@ func _atualizar_uniformes() -> void:
     _material.set_shader_parameter("desl_fina", _desl_fina)
     _material.set_shader_parameter("fase_vaga", _fase_vaga)
     _material.set_shader_parameter("tempestade_nivel", tempestade_nivel)
+    _material.set_shader_parameter("vaga_tempestade", vaga)
 
 func _process(delta: float) -> void:
     tempo += delta
     _atualizar_tempestade(delta)
     var alvo_tempestade: float = 1.0 if _em_tempestade else 0.0
     tempestade_nivel = move_toward(tempestade_nivel, alvo_tempestade, delta / 13.0)
+    vaga = A_VAGA * smoothstep(0.15, 1.0, tempestade_nivel)     # v0.9.7: a vaga longa cresce com o temporal
     # Mudanças meteorológicas em centenas de segundos, sem saltos entre os perfis.
     var alvo: float = clampf(0.44 + 0.24 * sin(tempo * 0.0028) + 0.12 * sin(tempo * 0.0079 + 0.7), 0.10, 0.82)
     if modo_mar > 0:

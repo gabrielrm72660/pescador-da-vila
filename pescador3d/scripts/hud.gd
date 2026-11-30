@@ -140,12 +140,18 @@ func ret_botao_na_tela(indice: int) -> Rect2:
     var origem := Vector2(size.x * 0.5, size.y) * (1.0 - escala)
     return Rect2(origem + r.position * escala, r.size * escala)
 
+## v0.9.7: os 4 botões redondos de baixo (pescar, porão, livro, caderno) só aparecem no celular (toque).
+## No computador as teclas fazem isso; a dica e os avisos descem para o lugar deles.
+var botoes_visiveis: bool = true
+
 func ret_botao(indice: int) -> Rect2:
     var largura := BOTOES.size() * TAM_BOTAO + (BOTOES.size() - 1) * 26.0
     var x := size.x / 2.0 - largura / 2.0 + indice * (TAM_BOTAO + 26.0)
     return Rect2(x, size.y - 34.0 - TAM_BOTAO, TAM_BOTAO, TAM_BOTAO)
 
 func _botao_em(p: Vector2) -> String:
+    if not botoes_visiveis:
+        return ""
     for i in BOTOES.size():
         if ret_botao_na_tela(i).has_point(p):
             return BOTOES[i]
@@ -584,6 +590,8 @@ func _velocimetro() -> void:
     _barra(Rect2(x + 76.0, y + 60.0, 128.0, 12.0), fracao_motor, VERDE)
 
 func _barra_botoes() -> void:
+    if not botoes_visiveis:
+        return
     var a := ret_botao(0)
     var b := ret_botao(BOTOES.size() - 1)
     var meio_y := a.position.y + TAM_BOTAO / 2.0
@@ -608,14 +616,14 @@ func _barra_botoes() -> void:
 func _aviso() -> void:
     if dica != "" and painel_aberto == "":                     # dica fixa, em dourado, logo acima dos botões
         var ld := _fonte.get_string_size(dica, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 70.0
-        var rd := Rect2(size.x / 2.0 - ld / 2.0, size.y - 168.0, ld, 42.0)
+        var rd := Rect2(size.x / 2.0 - ld / 2.0, size.y - (168.0 if botoes_visiveis else 92.0), ld, 42.0)
         _pincelada(rd, 62, Color(TINTA, 0.92))
         draw_string(_fonte, Vector2(rd.position.x, rd.position.y + 30.0), dica, HORIZONTAL_ALIGNMENT_CENTER, ld, 24, DOURADO)
     if aviso_tempo <= 0.0 or aviso_texto == "" or painel_aberto != "":
         return
     var alfa := clampf(aviso_tempo / 0.6, 0.0, 1.0)
     var larg := minf(_fonte.get_string_size(aviso_texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x + 70.0, 780.0)
-    var r := Rect2(size.x / 2.0 - larg / 2.0, size.y - (246.0 if dica != "" else 196.0), larg, 40.0)
+    var r := Rect2(size.x / 2.0 - larg / 2.0, size.y - (246.0 if dica != "" else 196.0) + (0.0 if botoes_visiveis else 76.0), larg, 40.0)
     _pincelada(r, 61, Color(TINTA, 0.88 * alfa))
     draw_string(_fonte, Vector2(r.position.x, r.position.y + 28.0), aviso_texto, HORIZONTAL_ALIGNMENT_CENTER, larg, 21, Color(CREME, alfa))
 

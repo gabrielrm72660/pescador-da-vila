@@ -23,7 +23,8 @@ const Historia = preload("res://scripts/historia.gd")         # v0.7.0: o compad
 const Fantasmas = preload("res://scripts/fantasmas.gd")
 const Assombro = preload("res://scripts/assombro.gd")        # v0.8.7: o horror da noite tem preço
 const Desempenho = preload("res://scripts/desempenho.gd")
-const Teclas = preload("res://scripts/teclas.gd")             # v0.9.6: Opções > Controles
+const Teclas = preload("res://scripts/teclas.gd")
+const Tutorial = preload("res://scripts/tutorial.gd")         # v0.9.7: os primeiros 10 minutos             # v0.9.6: Opções > Controles
 const PainelDev = preload("res://scripts/painel_dev.gd")     # v0.8.7: F8, para testar      # v0.6.0: vultos e miragens da bruma
 var fantasmas: Node3D
 var historia: Node
@@ -71,6 +72,7 @@ var ja_vendeu: bool = false
 
 var iniciado: bool = false
 var desempenho: Node                   # v0.9.6: scripts/desempenho.gd
+var tutorial: Node                     # v0.9.7: scripts/tutorial.gd
 var em_pausa: bool = false
 var objetivo_cumprido: bool = false
 var tempo_interface: float = 0.0
@@ -293,6 +295,9 @@ func _ready() -> void:
     desempenho = Desempenho.new()                  # v0.9.6: registra as quedas de FPS em desempenho.txt
     add_child(desempenho)
     desempenho.construir(self)
+    tutorial = Tutorial.new()                      # v0.9.7: ensina passo a passo até a primeira venda
+    add_child(tutorial)
+    tutorial.construir(self)
     painel_dev.construir(self)
     var controle := Controle.new()
     add_child(controle)
@@ -337,6 +342,7 @@ func _ready() -> void:
     pesca.linha_rompida.connect(func(): som.tocar("estalo", -4.0))
     pesca.tensao_alta.connect(func(): som.tocar("tensao", -8.0, randf_range(0.95, 1.08)))
     interface.hud.pesca = pesca
+    interface.hud.botoes_visiveis = Toque.ligado()    # v0.9.7: botões redondos de baixo só no celular
     interface.porao = porao
     interface.hud.porao = porao
     interface.conectar_mapa(barco, ilhas)
@@ -516,7 +522,7 @@ func _diagnostico_navegacao() -> void:
     var superficie: float = oceano.altura_em(pos)
     var distancia_porto: float = _ilha_do_cais_mais_perto().distancia_do_cais(pos)
     var mensagem: String = "DIAG: %.1f nós · água %.1fm · fundo %.1fm · cais %.0fm" % [barco.nos(), superficie, fundo, distancia_porto]
-    print("[BRUMA v0.9.6] ", mensagem, " | FPS=", Engine.get_frames_per_second(), " | Cardumes=", cardumes.lista.size())
+    print("[BRUMA v0.9.7] ", mensagem, " | FPS=", Engine.get_frames_per_second(), " | Cardumes=", cardumes.lista.size())
     interface.aviso(mensagem)
 
 ## v0.7.9: buzina náutica [H]. Um toque por vez (não empilha enquanto ainda soa).
@@ -603,6 +609,8 @@ func iniciar_ou_retomar() -> void:
             interface.aviso(Idioma.t(Salvamento.aviso))
     else:
         interface.aviso(Idioma.t("Procure um cardume no radar (os peixinhos), pare perto dele e aperte F."))
+        if tutorial != null:
+            tutorial.comecar()
         _dialogo_de_abertura()
 
 func alternar_pausa() -> void:
@@ -655,6 +663,8 @@ func reiniciar() -> void:
     explorados.clear()
     colecao.clear()
     historia.zerar()
+    if tutorial != null:
+        tutorial.reiniciar()
     interface.caderno.paginas_bento = 0
     relogio_exploracao = 0.0
     dinheiro = DINHEIRO_INICIAL
@@ -1157,6 +1167,8 @@ func sair_do_jogo() -> void:
     get_tree().quit()
 
 func _ao_pescar(especie: String, peso: float) -> void:
+    if tutorial != null:
+        tutorial.pescou()
     var qualidade: String = pesca.ultima_qualidade
     if assombro != null and randf() < float(assombro.chance_aberrante()):
         qualidade = "Aberrante"                           # v0.8.7: o que a noite devolve
