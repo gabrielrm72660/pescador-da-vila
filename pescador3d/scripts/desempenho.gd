@@ -7,6 +7,20 @@ extends Node
 
 const ARQUIVO := "user://desempenho.txt"
 const LIMITE_MS := 1000.0 / 30.0     # abaixo de 30 FPS
+## v0.9.9: com o limite em 30 FPS o quadro normal tem ~33,4 ms, que já passava do limite e enchia o arquivo de
+## "quedas a 30 FPS" falsas. Agora a queda é abaixo de 90% do limite escolhido (30 → 27 FPS), nunca acima de 30.
+func _limite_ms() -> float:
+	var fps: float = 30.0
+	if Engine.max_fps > 0:
+		fps = minf(30.0, float(Engine.max_fps) * 0.9)
+	return 1000.0 / fps
+
+## v0.9.9: quantos pipelines (shaders) a placa compilou: um tranco com compilações novas é "shader compilando".
+var _pipelines_antes: int = 0
+func _pipelines() -> int:
+	return int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_CANVAS) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH)
+			+ Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)
+			+ Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION))
 const MIN_DURACAO := 0.5             # s: só conta queda que dura (um tranco isolado vai para outra linha)
 const TAMANHO_MAX := 200000          # bytes: depois disso o arquivo recomeça (guarda o anterior como .old)
 
@@ -35,10 +49,13 @@ func _process(delta: float) -> void:
 	var vp: RID = get_viewport().get_viewport_rid()
 	var gpu: float = RenderingServer.viewport_get_measured_render_time_gpu(vp)
 	var cpu: float = RenderingServer.viewport_get_measured_render_time_cpu(vp) + Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	var pipes: int = _pipelines()
+	var novos: int = pipes - _pipelines_antes
+	_pipelines_antes = pipes
 	if ms > 100.0 and not _em_queda:
 		_trancos += 1
-		_escrever("TRANCO  %.0f ms num quadro só (GPU %.1f ms) · %s" % [ms, gpu, _contexto()])
-	if ms > LIMITE_MS:
+		_escrever("TRANCO  %.0f ms num quadro só (GPU %.1f ms) · shaders compilados agora: %d · %s" % [ms, gpu, novos, _contexto()])
+	if ms > _limite_ms():
 		if not _em_queda:
 			_em_queda = true
 			_queda_t = 0.0

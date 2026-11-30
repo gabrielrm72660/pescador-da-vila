@@ -25,7 +25,8 @@ const Assombro = preload("res://scripts/assombro.gd")        # v0.8.7: o horror 
 const Desempenho = preload("res://scripts/desempenho.gd")
 const Teclas = preload("res://scripts/teclas.gd")
 const Tutorial = preload("res://scripts/tutorial.gd")
-const PosHistoria = preload("res://scripts/pos_historia.gd")   # v0.9.8: torneio, encomendas raras, recordes         # v0.9.7: os primeiros 10 minutos             # v0.9.6: Opções > Controles
+const PosHistoria = preload("res://scripts/pos_historia.gd")
+const Aquecimento = preload("res://scripts/aquecimento.gd")   # v0.9.8: torneio, encomendas raras, recordes         # v0.9.7: os primeiros 10 minutos             # v0.9.6: Opções > Controles
 const PainelDev = preload("res://scripts/painel_dev.gd")     # v0.8.7: F8, para testar      # v0.6.0: vultos e miragens da bruma
 var fantasmas: Node3D
 var historia: Node
@@ -357,6 +358,9 @@ func _ready() -> void:
     interface.hud.devolveu.connect(func(item): interface.aviso(Idioma.t("%s devolvido ao mar.") % Idioma.t(String(item.especie))))
     posicionar_no_cais()
     interface.mostrar_inicio(Salvamento.existe())
+    var aquecer := Aquecimento.new()                # v0.9.9: compila os shaders dos efeitos na tela inicial
+    add_child(aquecer)
+    aquecer.preparar(self)
     _entrar_titulo()
     atualizar_interface()
 
@@ -380,6 +384,10 @@ func salvar() -> void:
 func _notification(o_que: int) -> void:
     if o_que == NOTIFICATION_WM_CLOSE_REQUEST:              # fechou a janela: guarda a viagem antes de sair
         salvar()
+    # v0.9.9: Alt+Tab (ou a janela perdeu o foco) no meio do mar: pausa sozinho, para o barco não seguir sem ninguém
+    elif o_que == NOTIFICATION_APPLICATION_FOCUS_OUT:
+        if iniciado and not em_pausa and not no_titulo:
+            alternar_pausa()
 
 func _process(delta: float) -> void:
     relogio += delta
@@ -528,7 +536,7 @@ func _diagnostico_navegacao() -> void:
     var superficie: float = oceano.altura_em(pos)
     var distancia_porto: float = _ilha_do_cais_mais_perto().distancia_do_cais(pos)
     var mensagem: String = "DIAG: %.1f nós · água %.1fm · fundo %.1fm · cais %.0fm" % [barco.nos(), superficie, fundo, distancia_porto]
-    print("[BRUMA v0.9.8] ", mensagem, " | FPS=", Engine.get_frames_per_second(), " | Cardumes=", cardumes.lista.size())
+    print("[BRUMA v0.9.9] ", mensagem, " | FPS=", Engine.get_frames_per_second(), " | Cardumes=", cardumes.lista.size())
     interface.aviso(mensagem)
 
 ## v0.7.9: buzina náutica [H]. Um toque por vez (não empilha enquanto ainda soa).
