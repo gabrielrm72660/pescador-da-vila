@@ -79,7 +79,7 @@ const PAPO := {
 				"Em São Pedro o peixe de recife vale muito mais. Ciobas, então, nem se fala!",
 				"O Seu Abílio fala pouco, mas o que ele fala vale ouro. Passe no farol."],
 		"f2": ["Isca fresca, gelo, querosene. O resto é sorte.",
-				"O caderno? Era do Bento. Ele deixou aqui no último dia, junto com o fiado.",
+				"Tem um caderno de rotas aqui no balcão. Era do Bento. Ele deixou no último dia, junto com o fiado.",
 				"Fui eu que vendi o combustível da última viagem dele. Se eu tivesse fechado mais cedo naquele dia..."],
 		"f3": ["Então o Jacinto finalmente falou. Ele carrega isso sozinho faz tempo.",
 				"Leva o que precisar, por minha conta. Não quero vender a última viagem de mais ninguém.",

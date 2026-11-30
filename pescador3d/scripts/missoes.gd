@@ -15,7 +15,8 @@ const Npcs = preload("res://scripts/npcs.gd")
 ## "entregar" (alvo = ilha de destino; o NPC põe a caixa no porão)
 const LISTA := [
     # v0.9.1: falas reescritas: cada morador guarda um pedaço do sumiço do Bento (doc "Bruma — falas dos personagens").
-    # Mudaram de dono: 11 e 20 (Maíra), 23 (fim com a Luana) e 24 (oferta da Luana, fim com o Abílio).
+    # Mudaram de dono: 20 (Maíra), 23 (fim com a Luana) e 24 (oferta da Luana, fim com o Abílio).
+    # v0.9.4: a 11 voltou para o Jacinto: o Canal das Sardinhas fica perto da Vila, não fazia sentido pedir de São Pedro.
     {"texto": "Pescaria inaugural", "tipo": "pescar", "alvo": "", "quantos": 3, "premio": 20,
             "dica": "Pare perto de um cardume e aperte F.",
             "dado_por": "jacinto",
@@ -83,10 +84,10 @@ const LISTA := [
                     "O conselho é: não pesca na bruma."]},
     {"texto": "Explorar o Canal das Sardinhas", "tipo": "explorar", "alvo": "Canal das Sardinhas", "quantos": 1, "premio": 95,
             "dica": "Marque o destino na carta náutica e navegue até o novo banco.",
-            "dado_por": "rosa",
-            "oferta": ["Tem um caderno de rotas aqui que um freguês esqueceu.",
-                    "Diz que no canal entre as pedras, perto da Vila, passa sardinha toda noite de lua. Marca na carta e vai conferir pra mim."],
-            "fim": ["O caderno tava certo. Ele sempre tava certo."]},
+            "dado_por": "jacinto",
+            "oferta": ["Foi até São Pedro e voltou. Então já sabe navegar de verdade.",
+                    "Aqui perto, no canal entre as pedras, passa sardinha toda noite de lua. Eu e meu parceiro pescávamos lá. Marca na carta e vai ver se ainda passa."],
+            "fim": ["Ainda passa. Ele dizia que aquele canal nunca falhava."]},
     {"texto": "Pescar um agulhão-vela", "tipo": "pescar", "alvo": "Agulhão-vela", "quantos": 1, "premio": 350,
             "dica": "Só de dia e bem longe das ilhas. É rápido e forte; precisa de 6 casas livres.",
             "dado_por": "toinho",
@@ -140,7 +141,8 @@ const LISTA := [
     {"texto": "Descobrir o Recife da Agulha", "tipo": "explorar", "alvo": "Recife da Agulha", "quantos": 1, "premio": 150,
             "dica": "Fica ao lado do Ilhéu da Agulha, a leste de São Pedro. Há pedras escondidas na água: devagar!",
             "dado_por": "rosa",
-            "oferta": ["Última página do caderno de rotas: Recife da Agulha, a leste daqui. Ele escreveu \"peixe grande, mar ruim\".",
+            "oferta": ["Tem um caderno de rotas aqui no balcão que um freguês esqueceu. Faz três anos que eu leio e não tenho coragem de jogar fora.",
+                    "A última página fala do Recife da Agulha, a leste daqui. Ele escreveu \"peixe grande, mar ruim\".",
                     "Tem pedra escondida na água. Vai devagar."],
             "fim": ["Voltou. O dono desse caderno não voltou de um lugar parecido."]},
     {"texto": "Juntar R$ 6000", "tipo": "dinheiro", "alvo": "", "quantos": 6000, "premio": 500,

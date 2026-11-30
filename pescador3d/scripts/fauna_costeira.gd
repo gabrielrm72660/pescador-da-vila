@@ -15,7 +15,7 @@ func _ready() -> void:
     for especie in ["tartaruga", "ave", "ave", "ave"]:     # v0.8.0: os golfinhos agora são um grupo à parte (golfinhos.gd)
         var modelo: Node3D = _modelo(especie)
         add_child(modelo)
-        _animais.append({"especie": especie, "no": modelo, "rumo": randf_range(0.0, TAU), "vel": randf_range(0.7, 1.7), "fase": randf() * TAU})
+        _animais.append({"especie": especie, "no": modelo, "rumo": randf_range(0.0, TAU), "vel": randf_range(0.7, 1.7), "fase": randf() * TAU, "subida": 0.0})
     _golfinhos = Golfinhos.new()
     _golfinhos.name = "Golfinhos"
     add_child(_golfinhos)
@@ -24,6 +24,22 @@ func _ready() -> void:
 
 const Golfinhos = preload("res://scripts/golfinhos.gd")
 var _golfinhos: Node3D
+
+## v0.9.4: ave marinha não voa à noite nem no temporal. Quando escurece ou o tempo fecha, os atobás sobem e vão
+## embora para a terra (e somem longe); voltam quando o dia clareia e o tempo melhora, chegando de longe.
+var aves_no_ar: bool = true
+
+func _tempo_de_ave() -> bool:
+    var clima = _mundo.get("clima") if _mundo != null else null
+    if clima == null:
+        return true
+    if float(clima.noite()) > 0.5:
+        return false
+    if int(clima.modo_clima) >= 3:                     # chuva forte e tempestade
+        return false
+    if _oceano != null and float(_oceano.get("tempestade_nivel")) > 0.35:
+        return false
+    return true
 
 const Mesclador = preload("res://scripts/mesclador.gd")
 const Arq = preload("res://scripts/arquitetura_malhas.gd")
@@ -150,6 +166,10 @@ func reiniciar() -> void:
         no.position = pos
         animal.rumo = randf_range(0.0, TAU)
         animal.fase = randf_range(0.0, TAU)
+        if especie == "ave":
+            aves_no_ar = _tempo_de_ave()
+            no.visible = aves_no_ar
+            animal.subida = 0.0
 
 func _process(delta: float) -> void:
     if _golfinhos != null:
@@ -162,10 +182,30 @@ func _process(delta: float) -> void:
         return
     var dt: float = minf(_acumulado, 0.15)
     _acumulado = 0.0
+    aves_no_ar = _tempo_de_ave()
     for animal in _animais:
         var no: Node3D = animal.no
         var especie: String = String(animal.especie)
         var dist: float = Vector2(no.position.x - _barco.position.x, no.position.z - _barco.position.z).length()
+        if especie == "ave":
+            if not aves_no_ar:
+                if not no.visible:
+                    continue
+                # indo embora: sobe e se afasta do barco até sumir de vista
+                animal.subida = float(animal.get("subida", 0.0)) + dt * 4.0
+                var fora := Vector2(no.position.x - _barco.position.x, no.position.z - _barco.position.z).normalized()
+                animal.rumo = lerp_angle(float(animal.rumo), atan2(fora.x, -fora.y), dt * 1.5)
+                if float(animal.subida) > 45.0 or dist > 260.0:
+                    no.visible = false
+                    continue
+            elif not no.visible:
+                # o tempo abriu: volta chegando de longe, na altura normal
+                no.position = _posicao_segura(150.0, 200.0)
+                animal.rumo = randf_range(0.0, TAU)
+                animal.subida = 0.0
+                no.visible = true
+            else:
+                animal.subida = maxf(0.0, float(animal.get("subida", 0.0)) - dt * 4.0)
         if dist > 270.0:
             var nova: Vector3 = _posicao_segura(100.0, 180.0)
             no.position = nova
@@ -187,7 +227,7 @@ func _process(delta: float) -> void:
         elif especie == "tartaruga":
             no.position.y = nivel - 0.42 + 0.12 * sin(fase)
         else:
-            no.position.y = nivel + 6.0 + 1.6 * sin(fase * 0.30)
+            no.position.y = nivel + 6.0 + 1.6 * sin(fase * 0.30) + float(animal.get("subida", 0.0))
             var asa_esquerda: Node3D = no.get_node("AsaEsquerda")
             var asa_direita: Node3D = no.get_node("AsaDireita")
             # atobá: bate as asas umas vezes e plana; planando, asas quase retas, só balançando com o vento
