@@ -36,6 +36,11 @@ var _vinheta: ColorRect
 var _veu: ColorRect
 var _tempo: float = 0.0
 
+## v0.9.6: na 1.0 a bruma é mistério leve (vultos, o Bento e os 2 finais). O medo, a lamparina, o óleo, vela, patuá,
+## sino de bordo, os aberrantes e o homem da capa ficam para a 2.0: com LIGADO = false nada disso acontece nem aparece.
+## O código fica todo aqui; para religar é só mudar para true.
+const LIGADO := false
+
 func construir(jogo_: Node) -> void:
 	jogo = jogo_
 	name = "Assombro"
@@ -92,6 +97,8 @@ func carregar(d: Dictionary) -> void:
 
 ## A lanterna pode acender agora? (tem óleo e não está falhando)
 func lanterna_acesa() -> bool:
+	if not LIGADO:
+		return jogo.luz_ligada
 	return jogo.luz_ligada and oleo > 0.0 and luz_falhando <= 0.0
 
 func preco_oleo() -> int:
@@ -99,6 +106,8 @@ func preco_oleo() -> int:
 
 ## Chance de o peixe que acabou de subir ser aberrante (noite, medo alto ou bruma, longe da costa).
 func chance_aberrante() -> float:
+	if not LIGADO:
+		return 0.0
 	var n: float = jogo.clima.noite()
 	if n < 0.5:
 		return 0.0
@@ -117,6 +126,13 @@ func _aviso(chave: String, texto: String, vezes: int = 2) -> void:
 ## Chamado por jogo.gd a cada quadro. navegando = o barco está no mar e o jogo correndo.
 func atualizar(delta: float, navegando: bool) -> void:
 	_tempo += delta
+	if not LIGADO:
+		valor = 0.0
+		oleo = 1.0
+		luz_falhando = 0.0
+		sombra_radar = 0.0
+		_pintar(delta)
+		return
 	if _desmaio_t >= 0.0:
 		_desmaiar_passo(delta)
 		_pintar(delta)
@@ -250,6 +266,8 @@ func _efeitos(delta: float, n: float, acesa: bool) -> void:
 
 ## [G] o sino de bordo: espanta os vultos por perto e acalma um pouco.
 func tocar_sino() -> void:
+	if not LIGADO:
+		return
 	if not sino:
 		jogo.interface.aviso(T.t("Não há sino a bordo. O sino de bronze se compra no cais da Vila do Porto (aba Noite)."))
 		return

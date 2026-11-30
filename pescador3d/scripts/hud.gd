@@ -6,6 +6,7 @@ extends Control
 signal botao(nome: String)
 signal devolveu(item: Dictionary)      # o jogador jogou um peixe do porão de volta ao mar
 
+const Assombro = preload("res://scripts/assombro.gd")
 const Cardumes = preload("res://scripts/cardumes.gd")
 const Aq = preload("res://scripts/aquarela.gd")
 const T = preload("res://scripts/idioma.gd")
@@ -304,7 +305,7 @@ func _placa_barco() -> void:
                 var d := Vector2.from_angle(TAU * i / 8.0)
                 draw_line(c + d * 9.0, c + d * 12.5, DOURADO, 2.0)
         _texto(Vector2(94, 225), hora, 26, CREME)
-        if noite > 0.2 or assombro > 0.02:
+        if Assombro.LIGADO and (noite > 0.2 or assombro > 0.02):     # v0.9.6: sem o medo na 1.0, sem lamparina
             _lamparina(Vector2(222, 214))
 
 ## v0.8.7: a lamparina do medo. Calma: chama amarela e vidro claro. Com o Assombro subindo, a chama encolhe e esverdeia,

@@ -22,6 +22,8 @@ const Controle = preload("res://scripts/controle.gd")         # v0.7.0: controle
 const Historia = preload("res://scripts/historia.gd")         # v0.7.0: o compadre Bento e os dois finais
 const Fantasmas = preload("res://scripts/fantasmas.gd")
 const Assombro = preload("res://scripts/assombro.gd")        # v0.8.7: o horror da noite tem preço
+const Desempenho = preload("res://scripts/desempenho.gd")
+const Teclas = preload("res://scripts/teclas.gd")             # v0.9.6: Opções > Controles
 const PainelDev = preload("res://scripts/painel_dev.gd")     # v0.8.7: F8, para testar      # v0.6.0: vultos e miragens da bruma
 var fantasmas: Node3D
 var historia: Node
@@ -68,6 +70,7 @@ var atracado: bool = false
 var ja_vendeu: bool = false
 
 var iniciado: bool = false
+var desempenho: Node                   # v0.9.6: scripts/desempenho.gd
 var em_pausa: bool = false
 var objetivo_cumprido: bool = false
 var tempo_interface: float = 0.0
@@ -287,6 +290,9 @@ func _ready() -> void:
     interface.noite_pressed.connect(_comprar_noite)
     painel_dev = PainelDev.new()
     add_child(painel_dev)
+    desempenho = Desempenho.new()                  # v0.9.6: registra as quedas de FPS em desempenho.txt
+    add_child(desempenho)
+    desempenho.construir(self)
     painel_dev.construir(self)
     var controle := Controle.new()
     add_child(controle)
@@ -401,8 +407,13 @@ func _unhandled_input(event: InputEvent) -> void:
         if event.unicode == 59 or event.keycode == KEY_SEMICOLON:      # v0.8.10: ';' abre o painel do desenvolvedor (ABNT2 ou US)
             painel_dev.alternar()
             return
+        # v0.9.6: teclas trocáveis (scripts/teclas.gd): a tecla apertada vira a tecla padrão da ação escolhida
+        var k_acao: int = Teclas.traduzir(event.physical_keycode)
         if atracado:                                   # no cais só valem as teclas do cais
-            match event.physical_keycode:
+            var k_cais: int = event.physical_keycode
+            if k_acao in [KEY_P, KEY_TAB, KEY_M, KEY_L, KEY_H, KEY_F, KEY_E] or k_acao == KEY_NONE:
+                k_cais = k_acao                         # as do cais (1–0, Q, U, R, T, K) são fixas
+            match k_cais:
                 KEY_1: vender()
                 KEY_2: abastecer()
                 KEY_3: comprar("motor")
@@ -433,7 +444,7 @@ func _unhandled_input(event: InputEvent) -> void:
                     interface.aviso(Idioma.t("Clima: %s. [K] alternar") % Idioma.t(clima.alternar_clima()))
                 KEY_F, KEY_E, KEY_ESCAPE: zarpar()
             return
-        match event.physical_keycode:
+        match k_acao:
             KEY_E:
                 if not em_pausa:
                     atracar()
@@ -505,7 +516,7 @@ func _diagnostico_navegacao() -> void:
     var superficie: float = oceano.altura_em(pos)
     var distancia_porto: float = _ilha_do_cais_mais_perto().distancia_do_cais(pos)
     var mensagem: String = "DIAG: %.1f nós · água %.1fm · fundo %.1fm · cais %.0fm" % [barco.nos(), superficie, fundo, distancia_porto]
-    print("[BRUMA v0.9.5] ", mensagem, " | FPS=", Engine.get_frames_per_second(), " | Cardumes=", cardumes.lista.size())
+    print("[BRUMA v0.9.6] ", mensagem, " | FPS=", Engine.get_frames_per_second(), " | Cardumes=", cardumes.lista.size())
     interface.aviso(mensagem)
 
 ## v0.7.9: buzina náutica [H]. Um toque por vez (não empilha enquanto ainda soa).
@@ -514,7 +525,7 @@ func buzinar() -> void:
         som.tocar("buzina", -3.0, randf_range(0.98, 1.02))
 
 func alternar_luz() -> void:
-    if not luz_ligada and assombro != null and assombro.oleo <= 0.0:
+    if not luz_ligada and assombro != null and Assombro.LIGADO and assombro.oleo <= 0.0:
         interface.aviso(Idioma.t("A lanterna está sem óleo. Compre no cais (aba Noite)."))
         return
     luz_ligada = not luz_ligada
@@ -588,6 +599,8 @@ func iniciar_ou_retomar() -> void:
     interface.esconder_menu()
     if continuou:
         interface.aviso(Idioma.t("Viagem retomada: %s, R$ %d na carteira.") % [clima.texto_hora(), dinheiro])
+        if Salvamento.aviso != "":                     # v0.9.6: voltou da cópia de segurança
+            interface.aviso(Idioma.t(Salvamento.aviso))
     else:
         interface.aviso(Idioma.t("Procure um cardume no radar (os peixinhos), pare perto dele e aperte F."))
         _dialogo_de_abertura()
@@ -836,6 +849,8 @@ func _ao_fim_do_dialogo() -> void:
 
 ## v0.8.7: quem está no cais agora (de noite, na Vila do Porto, aparece o homem da capa).
 func _comprador_presente() -> bool:
+    if not Assombro.LIGADO:                            # v0.9.6: o homem da capa fica para a 2.0
+        return false
     return ilha != null and ilha.nome == "Vila do Porto" and clima.noite() > 0.5
 
 func _npcs_aqui() -> Array:
@@ -927,6 +942,7 @@ func _dados_noite() -> Dictionary:
             "aberrantes": porao.n_aberrantes(), "comprador": comprador,
             "valor_aberrantes": economia.valor_porao(porao, cardumes, 1.0, clima.hora, {}, true) if comprador else 0,
             "dinheiro": dinheiro, "precos": {"vela": PRECO_VELA, "patua": PRECO_PATUA, "sino": PRECO_SINO},
+            "horror": Assombro.LIGADO,
             "em_casa": ilha.nome == "Vila do Porto", "preco_dormir": _preco_dormir(), "dormir_de_noite": _dormir_de_noite()}
 
 ## v0.9.5: dormir no porto. De noite (das 17h às 5h) acorda às 6h; de dia, cochila até as 18h (para pescar de noite).

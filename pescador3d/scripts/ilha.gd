@@ -1559,6 +1559,53 @@ func _equipar_vegetacao(inst: MultiMeshInstance3D, chave: String) -> void:
     var malha_v: Mesh = inst.multimesh.mesh
     var por_superficie: bool = malha_v is ArrayMesh and malha_v.get_surface_count() > 1
     inst.material_override = null if por_superficie else _material_vegetacao(_familia_veg(chave), nivel_detalhe)
+    _sombra_da_vegetacao(inst, chave, por_superficie)
+
+## v0.9.6: desempenho. As cartas de folha (v0.9.3) eram desenhadas de novo em cada faixa de sombra do sol: na Vila,
+## milhões de triângulos por quadro. Agora a árvore de verdade não faz sombra; quem faz é uma cópia invisível só com
+## tronco e miolo (superfície 0), bem mais leve. Arbustos baixos (leucena, moita) não fazem sombra nenhuma.
+const SEM_SOMBRA := ["leucena", "moita"]
+var _malhas_sombra: Dictionary = {}
+
+func _sombra_da_vegetacao(inst: MultiMeshInstance3D, chave: String, por_superficie: bool) -> void:
+    var velha: MultiMeshInstance3D = inst.get_node_or_null("Sombra") as MultiMeshInstance3D
+    if chave in SEM_SOMBRA or not por_superficie:
+        inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if chave in SEM_SOMBRA else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+        if velha != null:
+            velha.queue_free()
+        return
+    inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    var fonte: MultiMesh = inst.multimesh
+    var proxy: MultiMeshInstance3D = velha
+    if proxy == null:
+        proxy = MultiMeshInstance3D.new()
+        proxy.name = "Sombra"
+        proxy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+        inst.add_child(proxy)
+    var mm := MultiMesh.new()
+    mm.transform_format = MultiMesh.TRANSFORM_3D
+    mm.use_colors = fonte.use_colors
+    mm.use_custom_data = fonte.use_custom_data
+    mm.mesh = _malha_sombra(chave, nivel_detalhe, fonte.mesh)
+    mm.instance_count = fonte.instance_count
+    if fonte.instance_count > 0:
+        mm.buffer = fonte.buffer
+    mm.visible_instance_count = fonte.visible_instance_count
+    proxy.multimesh = mm
+    if inst.has_meta("sem_reducao"):
+        proxy.set_meta("sem_reducao", true)
+
+func _malha_sombra(chave: String, nivel: int, malha: Mesh) -> Mesh:
+    var k: String = "%s|%d" % [chave, nivel]
+    if _malhas_sombra.has(k):
+        return _malhas_sombra[k]
+    var am := ArrayMesh.new()
+    am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, malha.surface_get_arrays(0))
+    var mat: Material = malha.surface_get_material(0)
+    if mat != null:
+        am.surface_set_material(0, mat)
+    _malhas_sombra[k] = am
+    return am
 
 ## Troca o nível de detalhe de toda a vegetação da ilha (0 leve, 1 detalhada, 2 ultra). Barato: as malhas ficam em cache.
 func definir_detalhe(nivel: int) -> void:

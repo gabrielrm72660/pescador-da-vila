@@ -1,23 +1,59 @@
 extends RefCounted
 ## Guarda e recupera a viagem num arquivo (user://pescador_viagem.json): dinheiro, hora, missões,
 ## melhorias, onde o barco está, o diesel e os peixes no porão. O jogo salva sozinho (ver scripts/jogo.gd).
+## v0.9.6: o save não se perde mais.
+##  - Versão antiga não é descartada: passa por _migrar() (e antes fica guardada uma cópia, pescador_viagem_v1.json etc.).
+##  - Cópia de segurança: a cada gravação o save anterior (se estava bom) vira pescador_viagem.bak.json.
+##  - Gravação segura: escreve num .tmp e só depois troca, para o jogo fechar no meio não deixar meio arquivo.
+##  - Se o arquivo principal estiver estragado, carrega a cópia de segurança.
 
 const ARQUIVO := "user://pescador_viagem.json"
-const VERSAO := 1
+const COPIA := "user://pescador_viagem.bak.json"
+const VERSAO := 2              # 1: até a v0.9.5 · 2: v0.9.6 (guarda também a versão do jogo que gravou)
+static var aviso: String = ""  # o que o jogo deve contar ao jogador depois de carregar ("" = nada)
 
 static func existe() -> bool:
-    return FileAccess.file_exists(ARQUIVO)
+    return FileAccess.file_exists(ARQUIVO) or FileAccess.file_exists(COPIA)
 
 static func apagar() -> void:
-    if existe():
-        DirAccess.remove_absolute(ProjectSettings.globalize_path(ARQUIVO))
+    for arq in [ARQUIVO, COPIA, ARQUIVO + ".tmp"]:
+        if FileAccess.file_exists(arq):
+            DirAccess.remove_absolute(ProjectSettings.globalize_path(arq))
+
+static func _caminho(arq: String) -> String:
+    return ProjectSettings.globalize_path(arq)
+
+## O conteúdo do arquivo, se é um save que dá para usar; {} se não existe, está vazio ou estragado.
+static func _ler(arq: String) -> Dictionary:
+    if not FileAccess.file_exists(arq):
+        return {}
+    var lido = JSON.parse_string(FileAccess.get_file_as_string(arq))
+    if typeof(lido) != TYPE_DICTIONARY or not (lido as Dictionary).has("versao") or not (lido as Dictionary).has("barco"):
+        return {}
+    return lido
+
+## Leva um save de versão antiga até a atual, um passo de cada vez. Guarda antes uma cópia do original.
+static func _migrar(d: Dictionary) -> Dictionary:
+    var v: int = int(d.get("versao", 0))
+    if v < VERSAO:
+        var guardado: String = "user://pescador_viagem_v%d.json" % v
+        if not FileAccess.file_exists(guardado):
+            var f := FileAccess.open(guardado, FileAccess.WRITE)
+            if f != null:
+                f.store_string(JSON.stringify(d, "  "))
+    if v <= 1:
+        # 1 -> 2: nenhum campo mudou de sentido; os que faltam usam o padrão na leitura.
+        d["versao"] = 2
+        v = 2
+    # Save de versão mais nova que este jogo (voltou para uma versão antiga): tenta ler o que conhece.
+    return d
 
 static func salvar(jogo: Node) -> bool:
     var peixes: Array = []
     for item in jogo.porao.itens:
         peixes.append({"especie": item.especie, "peso": item.peso, "qualidade": item.get("qualidade", "Regular"), "x": item.x, "y": item.y, "rot": item.rot})
     var dados := {
-        "versao": VERSAO, "dinheiro": jogo.dinheiro, "hora": jogo.clima.hora, "dias": jogo.clima.dias,
+        "versao": VERSAO, "jogo": String(ProjectSettings.get_setting("application/config/version", "")), "dinheiro": jogo.dinheiro, "hora": jogo.clima.hora, "dias": jogo.clima.dias,
         "objetivo_cumprido": jogo.objetivo_cumprido, "ja_vendeu": jogo.ja_vendeu, "num_peixes": jogo.pesca.num_peixes,
         "luz_ligada": jogo.luz_ligada, "clima_modo": jogo.clima.modo_clima,
         "isca": jogo.pesca.tipo_isca, "profundidade": jogo.pesca.profundidade,
@@ -38,20 +74,31 @@ static func salvar(jogo: Node) -> bool:
         "porao": peixes,
         "assombro": jogo.assombro.para_salvar() if jogo.assombro != null else {},
     }
-    var f := FileAccess.open(ARQUIVO, FileAccess.WRITE)
+    # o save anterior, se estava bom, vira a cópia de segurança
+    if not _ler(ARQUIVO).is_empty():
+        DirAccess.copy_absolute(_caminho(ARQUIVO), _caminho(COPIA))
+    var tmp: String = ARQUIVO + ".tmp"
+    var f := FileAccess.open(tmp, FileAccess.WRITE)
     if f == null:
         return false
     f.store_string(JSON.stringify(dados, "  "))
+    f.close()
+    if DirAccess.rename_absolute(_caminho(tmp), _caminho(ARQUIVO)) != OK:
+        DirAccess.remove_absolute(_caminho(ARQUIVO))           # alguns sistemas não trocam por cima
+        if DirAccess.rename_absolute(_caminho(tmp), _caminho(ARQUIVO)) != OK:
+            return false
     return true
 
 ## Lê o arquivo e põe o jogo como estava. Falso se não há arquivo ou se ele não serve.
 static func carregar(jogo: Node) -> bool:
-    if not existe():
-        return false
-    var lido = JSON.parse_string(FileAccess.get_file_as_string(ARQUIVO))
-    if typeof(lido) != TYPE_DICTIONARY or int(lido.get("versao", 0)) != VERSAO:
-        return false
-    var d: Dictionary = lido
+    aviso = ""
+    var d: Dictionary = _ler(ARQUIVO)
+    if d.is_empty():
+        d = _ler(COPIA)
+        if d.is_empty():
+            return false
+        aviso = "O save estava estragado. A viagem voltou da cópia de segurança."
+    d = _migrar(d)
     jogo.dinheiro = maxi(0, int(d.get("dinheiro", jogo.DINHEIRO_INICIAL)))
     jogo.clima.hora = fposmod(float(d.get("hora", jogo.clima.HORA_INICIAL)), 24.0)
     jogo.clima.dias = maxi(0, int(d.get("dias", 0)))

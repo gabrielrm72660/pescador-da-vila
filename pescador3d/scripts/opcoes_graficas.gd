@@ -119,7 +119,8 @@ func iniciar_bancada(modo: String = "recursos") -> void:
 func _medir(ligado: bool) -> void:
     _soma_quadro = 0.0
     _n_quadros = 0
-    RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), ligado)
+    # v0.9.6: a medição fica sempre ligada (scripts/desempenho.gd registra as quedas de FPS); o custo é pequeno
+    RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 
 func _estilo(cor: Color) -> StyleBoxFlat:
     var st := StyleBoxFlat.new()

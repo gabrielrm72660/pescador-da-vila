@@ -30,6 +30,7 @@ const BotaoAq = preload("res://scripts/botao_aquarela.gd")
 const DeslizanteAq = preload("res://scripts/deslizante_aquarela.gd")
 const VEU = preload("res://shaders/veu_aquarela.gdshader")
 const T = preload("res://scripts/idioma.gd")
+const Teclas = preload("res://scripts/teclas.gd")     # v0.9.6: Opções > Controles
 const TelaInicial = preload("res://scripts/tela_inicial.gd")
 const Marca = preload("res://scripts/marca.gd")
 const Dialogo = preload("res://scripts/dialogo.gd")
@@ -66,6 +67,11 @@ var _peso: float = 0.0
 var graficos: Node = null        # scripts/opcoes_graficas.gd (Opções > Gráficos mexe nele)
 var paginas: Dictionary = {}     # nome -> VBoxContainer
 var pagina_atual := "principal"
+var _botoes_teclas: Dictionary = {}     # v0.9.6: id da ação -> botão da tecla (Opções > Controles)
+var _capturando: String = ""            # ação esperando a nova tecla ("" = nenhuma)
+var _sens_barra: Range
+var _sens_valor: Label
+var _botao_inverter: Button
 var _textos: Array = []          # [Control, texto em português]: trocados quando o idioma muda
 var _pausa := false
 var _tem_salva := false
@@ -335,6 +341,7 @@ func _construir_menu() -> void:
     opcoes.add_child(_t(_botao_aq("", "mar", 13.0, Aq.CREME, 24, Vector2(440, 50)), "GERAL", func(): _ir_para("geral")))
     opcoes.add_child(_t(_botao_aq("", "mar", 14.0, Aq.CREME, 24, Vector2(440, 50)), "ÁUDIO", func(): _ir_para("audio")))
     opcoes.add_child(_t(_botao_aq("", "mar", 15.0, Aq.CREME, 24, Vector2(440, 50)), "GRÁFICOS", func(): _ir_para("graficos")))
+    opcoes.add_child(_t(_botao_aq("", "mar", 15.5, Aq.CREME, 24, Vector2(440, 50)), "CONTROLES", func(): _ir_para("controles")))
     opcoes.add_child(_t(_botao_aq("", "terracota", 16.0, Aq.CREME, 23, Vector2(440, 46)), "VOLTAR AO MENU", func(): _ir_para("principal")))
 
     # ---- Geral: idioma
@@ -365,6 +372,11 @@ func _construir_menu() -> void:
     var graf := _nova_pagina(col, "graficos")
     _construir_graficos(graf)
     graf.add_child(_t(_botao_aq("", "terracota", 33.0, Aq.CREME, 23, Vector2(440, 46)), "VOLTAR", func(): _ir_para("opcoes")))
+
+    # ---- v0.9.6: Controles: trocar teclas e sensibilidade do mouse
+    var ctrl := _nova_pagina(col, "controles")
+    _construir_controles(ctrl)
+    ctrl.add_child(_t(_botao_aq("", "terracota", 35.0, Aq.CREME, 23, Vector2(440, 46)), "VOLTAR", func(): _ir_para("opcoes")))
 
     _ir_para("principal")
     _aplicar_idioma()
@@ -397,6 +409,10 @@ func _ir_para(nome: String) -> void:
     _atualizar_cabecalho()
     if nome == "graficos":
         _atualizar_graficos()
+    if nome == "controles":
+        _atualizar_controles()
+    else:
+        _capturando = ""
     _reencaixar()
 
 ## Título e subtítulo conforme a página e o estado (início ou pausa).
@@ -419,6 +435,9 @@ func _atualizar_cabecalho() -> void:
         "audio":
             titulo_menu.text = T.t("ÁUDIO")
             subtitulo_menu.text = T.t("Cada som tem o seu volume.")
+        "controles":
+            titulo_menu.text = T.t("CONTROLES")
+            subtitulo_menu.text = T.t("Clique numa ação e aperte a tecla nova. Esc cancela.")
         "graficos":
             titulo_menu.text = T.t("GRÁFICOS")
             subtitulo_menu.text = T.t("Qualidade e desempenho (o mesmo do F10).")
@@ -528,6 +547,8 @@ func _construir_graficos(pag: VBoxContainer) -> void:
     fila_t.add_child(_botao_fps_tela)
     pag.add_child(_t(_botao_aq("", "ocre", 58.0, Aq.CREME, 24, Vector2(440, 48)), "AVANÇADO  (luz, névoa, reflexos, pintura)  [F11]", _graf.bind("avancado", 0)))
     pag.add_child(_t(_botao_aq("", "mar", 59.0, Aq.CREME, 18, Vector2(440, 38)), "Teste de desempenho da GPU (≈2 min)  [F2]", _graf.bind("bancada", 0)))
+    # v0.9.6: as quedas abaixo de 30 FPS ficam anotadas em desempenho.txt (scripts/desempenho.gd)
+    pag.add_child(_t(_botao_aq("", "mar", 57.0, Aq.CREME, 18, Vector2(440, 38)), "Abrir registro de quedas de FPS", _graf.bind("registro", 0)))
 
 func _graf(o_que: String, n: int) -> void:
     if graficos == null:
@@ -539,6 +560,13 @@ func _graf(o_que: String, n: int) -> void:
         "vsync": graficos.definir_vsync(not graficos.vsync)
         "fsr": graficos.definir_fsr(n)
         "placa": graficos.escolher_pela_placa()
+        "registro":
+            var arq: String = ProjectSettings.globalize_path("user://desempenho.txt")
+            if FileAccess.file_exists("user://desempenho.txt"):
+                OS.shell_open(arq)
+            else:
+                aviso(T.t("Nenhuma queda de FPS anotada até agora."))
+                OS.shell_open(ProjectSettings.globalize_path("user://"))
         "tela": graficos.definir_tela_cheia(n == 1)
         "mostrar_fps": graficos.alternar_fps()
         "avancado":                                  # o menu sai da frente para ver a cena; volta quando o painel fechar
@@ -740,6 +768,16 @@ func _preencher_noite(n: Dictionary) -> void:
     var ate: String = T.t("até o amanhecer (6h)") if bool(n.get("dormir_de_noite", false)) else T.t("até o entardecer (18h)")
     _porto_situacao("dormir", "%s: %s" % [onde, ate],
             T.t("Dormir") if p_dormir <= 0 else T.t("Dormir · R$ %d") % p_dormir, dinheiro >= p_dormir)
+    # v0.9.6: sem o horror completo (1.0), a aba Noite só tem Dormir
+    var horror: bool = bool(n.get("horror", true))
+    for id in ["oleo", "vela", "patua", "sino", "aberrantes"]:
+        (_porto_linhas[id]["raiz"] as Control).visible = horror
+        var fio = (_porto_linhas[id]["raiz"] as Control).get_index()
+        var pai: Node = (_porto_linhas[id]["raiz"] as Control).get_parent()
+        if fio > 0:
+            (pai.get_child(fio - 1) as Control).visible = horror
+    if not horror:
+        return
     if oleo >= 0.99:
         _porto_situacao("oleo", "✓  " + T.t("Lanterna cheia de óleo"), "", false, true)
     else:
@@ -1063,6 +1101,102 @@ func _atualizar_npcs_do_porto(lista: Array) -> void:
 
 ## Volumes: um controle por canal (scripts/som.gd aplica e guarda) e o botão de silenciar.
 const NOMES_VOLUME := {"geral": "Geral", "musica": "Música", "mar": "Mar e ondas", "vento": "Vento", "chuva": "Chuva e trovões", "barco": "Motor e casco", "efeitos": "Efeitos"}
+## v0.9.6: a página Controles. Duas colunas de ações (nome + botão com a tecla), sensibilidade do mouse,
+## inverter o eixo vertical e voltar ao padrão. As teclas ficam em scripts/teclas.gd.
+func _construir_controles(col: VBoxContainer) -> void:
+    var grade := GridContainer.new()
+    grade.columns = 2
+    grade.add_theme_constant_override("h_separation", 22)
+    grade.add_theme_constant_override("v_separation", 2)
+    col.add_child(grade)
+    var n: float = 0.0
+    for a in Teclas.ACOES:
+        var id: String = a[0]
+        n += 1.0
+        var h := HBoxContainer.new()
+        h.add_theme_constant_override("separation", 8)
+        var rotulo := _nova_label("", 17, COR_TEXTO)
+        _t(rotulo, String(a[1]))
+        rotulo.custom_minimum_size = Vector2(250, 0)
+        rotulo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+        rotulo.clip_text = true
+        h.add_child(rotulo)
+        var b := _botao_aq("", "mar", 70.0 + n, Aq.CREME, 17, Vector2(120, 34))
+        b.pressed.connect(func(): _pedir_tecla(id))
+        h.add_child(b)
+        _botoes_teclas[id] = b
+        grade.add_child(h)
+    var linha := HBoxContainer.new()
+    linha.add_theme_constant_override("separation", 12)
+    col.add_child(linha)
+    var rs := _nova_label("", 19, COR_TEXTO)
+    _t(rs, "Sensibilidade do mouse")
+    rs.custom_minimum_size = Vector2(230, 0)
+    linha.add_child(rs)
+    var barra := DeslizanteAq.new()
+    barra.min_value = 0.3
+    barra.max_value = 3.0
+    barra.step = 0.1
+    barra.value = Teclas.sensibilidade
+    barra.custom_minimum_size = Vector2(260, 30)
+    barra.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    barra.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    linha.add_child(barra)
+    _sens_barra = barra
+    _sens_valor = _nova_label("1.0x", 19, COR_TITULO)
+    _sens_valor.custom_minimum_size = Vector2(56, 0)
+    linha.add_child(_sens_valor)
+    barra.value_changed.connect(func(v: float):
+        Teclas.sensibilidade = v
+        _sens_valor.text = "%.1fx" % v
+        Teclas.salvar())
+    var fila := HBoxContainer.new()
+    fila.add_theme_constant_override("separation", 8)
+    col.add_child(fila)
+    _botao_inverter = _botao_aq("", "mar", 90.0, Aq.CREME, 18, Vector2(260, 40))
+    _botao_inverter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _botao_inverter.pressed.connect(func():
+        Teclas.inverter_y = not Teclas.inverter_y
+        Teclas.salvar()
+        _atualizar_controles())
+    fila.add_child(_botao_inverter)
+    var padrao := _botao_aq("", "ocre", 91.0, Aq.CREME, 18, Vector2(200, 40))
+    padrao.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _t(padrao, "Voltar ao padrão", func():
+        Teclas.restaurar()
+        _capturando = ""
+        _atualizar_controles())
+    fila.add_child(padrao)
+
+func _pedir_tecla(id: String) -> void:
+    _capturando = id
+    _atualizar_controles()
+
+func _atualizar_controles() -> void:
+    for id in _botoes_teclas:
+        var b: Button = _botoes_teclas[id]
+        b.text = T.t("aperte…") if id == _capturando else Teclas.nome(Teclas.tecla(id))
+        b.marcar(id == _capturando)
+    if _sens_barra != null:
+        _sens_barra.set_value_no_signal(Teclas.sensibilidade)
+        _sens_valor.text = "%.1fx" % Teclas.sensibilidade
+    if _botao_inverter != null:
+        _botao_inverter.text = T.t("Inverter vertical: ") + (T.t("ligado") if Teclas.inverter_y else T.t("desligado"))
+        _botao_inverter.marcar(Teclas.inverter_y)
+
+## Esperando a tecla nova: a próxima tecla apertada vai para a ação (Esc cancela; teclas fixas são recusadas).
+func _input(event: InputEvent) -> void:
+    if _capturando == "" or not (event is InputEventKey) or not event.pressed or event.echo:
+        return
+    get_viewport().set_input_as_handled()
+    var k: int = event.physical_keycode
+    if k != KEY_ESCAPE:
+        if not Teclas.definir(_capturando, k):
+            aviso(T.t("Essa tecla é fixa no jogo. Escolha outra."))
+            return
+    _capturando = ""
+    _atualizar_controles()
+
 func _construir_volume(col: VBoxContainer) -> void:
     var grade := GridContainer.new()
     grade.columns = 3

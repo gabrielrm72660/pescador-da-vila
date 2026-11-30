@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from conteudo_a import A
 from conteudo_b import B
 from conteudo_c import C
+from conteudo_d import D
 from zh_existente import ZH_POR_EN
 
 def unesc(s):
@@ -49,6 +50,14 @@ for d in (A, B, C):
         if len(v) != 3:
             print('tupla errada:', pt)
         cont[pt] = v
+# v0.9.6: D só tem inglês ("" em es/zh: o jogo mostra o português ou o inglês). Não pisa no que já existe.
+repetidos = 0
+for pt, v in D.items():
+    if pt in cont or pt in antigos:
+        repetidos += 1
+        continue
+    cont[pt] = v
+print(len(D) - repetidos, 'textos novos de D (', repetidos, 'já existiam)')
 
 def tabela_gd(nome, dados, formato):
     linhas = ['extends RefCounted', formato, '', 'const TABELA := {']

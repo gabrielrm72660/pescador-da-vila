@@ -51,6 +51,8 @@ def main():
             add(unesc(m.group(1)), arq, 'T.t')
         for m in re.finditer(r'\b_t\([^,()]*(?:\([^()]*\))?[^,()]*,\s*' + LIT, txt):
             add(unesc(m.group(1)), arq, '_t')
+        for m in re.finditer(r'\b_t\(_(?:botao_aq|nova_label)\(.*?\)\)\s*,\s*' + LIT, txt):     # v0.9.6: _t(_botao_aq(... Vector2(..)), "texto")
+            add(unesc(m.group(1)), arq, '_t')
         for m in re.finditer(r'\baviso\(\s*(?:T\.t\()?\s*' + LIT, txt):
             add(unesc(m.group(1)), arq, 'aviso')
         for m in re.finditer(r'\bmensagem\.emit\(\s*\(?\s*(?:T\.t\()?\s*' + LIT, txt):
@@ -82,6 +84,21 @@ def main():
     for m in re.finditer(r'^\s*"([^"]+)"\s*:\s*\{', bl, re.M):
         add(m.group(1), 'cardumes.gd', 'especie')
 
+    h = ler('scripts/historia.gd')
+    for nome in ['PAGINAS', 'FALAS_BENTO', 'OPCOES']:
+        b = h[h.index('const ' + nome):]
+        for l in todos_literais(b[:b.index(']')]):
+            add(l, 'historia.gd', 'historia')
+    for m in re.finditer(r'_cartao\((.*?)\)\n', h, re.S):
+        for l in todos_literais(m.group(1)):
+            add(l, 'historia.gd', 'historia')
+    tc = ler('scripts/teclas.gd')
+    for m in re.finditer(r'\["\w+", "([^"]+)", KEY_\w+', tc):
+        add(m.group(1), 'teclas.gd', 'controles')
+    cad = ler('scripts/caderno.gd')
+    for l in todos_literais(cad[cad.index('const MANUAL'):cad.index('const FICHAS')]):
+        if l not in ('anel', 'tabela', 'lutas', 'noite', 'titulo', 'texto', 'extra'):
+            add(l, 'caderno.gd', 'manual')
     faltam = {k: v for k, v in achados.items() if k not in tab}
     por_cat = {}
     for k, v in faltam.items():

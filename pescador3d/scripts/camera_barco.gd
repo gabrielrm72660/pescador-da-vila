@@ -1,4 +1,5 @@
 extends Camera3D
+const Teclas = preload("res://scripts/teclas.gd")
 ## Câmera atrás da popa. Gira em volta do barco mexendo o mouse (v0.7.4: navegando, o mouse fica preso e não precisa
 ## segurar botão; ver scripts/cursor.gd), com o botão direito arrastando ou com as teclas Z e X,
 ## aproxima com a roda do mouse, alterna dois enquadramentos com C e volta para trás da popa com V.
@@ -37,9 +38,9 @@ func _posicao_desejada() -> Vector3:
 func _process(delta: float) -> void:
     if alvo == null:
         return
-    if Input.is_physical_key_pressed(KEY_Z):
+    if Teclas.segurando("camera_esq"):            # v0.9.6: teclas trocáveis
         giro += GIRO_TECLA * delta
-    if Input.is_physical_key_pressed(KEY_X):
+    if Teclas.segurando("camera_dir"):
         giro -= GIRO_TECLA * delta
     giro = wrapf(giro, -PI, PI)
     _mexeu = maxf(0.0, _mexeu - delta)
@@ -61,11 +62,11 @@ func _input(event: InputEvent) -> void:
             distancia = clampf(distancia + 1.5 * sinal, 8.0, 27.0)
             altura = clampf(altura + 0.5 * sinal, 4.0, 12.5)
     elif event is InputEventMouseMotion and mouse_livre and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-        girar(-event.relative.x * SENSIBILIDADE_LIVRE, event.relative.y * 0.0028)
+        girar(-event.relative.x * SENSIBILIDADE_LIVRE * Teclas.sensibilidade, event.relative.y * 0.0028 * Teclas.sensibilidade * (-1.0 if Teclas.inverter_y else 1.0))
         _mexeu = 0.3
     elif event is InputEventMouseMotion and _arrastando:
-        girar(-event.relative.x * SENSIBILIDADE, event.relative.y * 0.006)
-    elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_V:
+        girar(-event.relative.x * SENSIBILIDADE * Teclas.sensibilidade, event.relative.y * 0.006 * Teclas.sensibilidade * (-1.0 if Teclas.inverter_y else 1.0))
+    elif event is InputEventKey and event.pressed and not event.echo and Teclas.traduzir(event.physical_keycode) == KEY_V:
         recentrar()
 
 ## Gira em volta do barco (radianos) e sobe ou desce a câmera.

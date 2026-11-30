@@ -14,6 +14,7 @@ const T = preload("res://scripts/idioma.gd")
 const Cardumes = preload("res://scripts/cardumes.gd")
 const Pesca = preload("res://scripts/pesca.gd")
 const Historia = preload("res://scripts/historia.gd")
+const Assombro = preload("res://scripts/assombro.gd")
 
 signal fechou
 
@@ -66,6 +67,14 @@ const MANUAL := [
 ]
 
 ## ordem das páginas: zona por zona
+## v0.9.6: a página da noite sem o medo (scripts/assombro.gd LIGADO = false).
+const PAGINA_NOITE_LEVE := {"titulo": "A noite e a bruma", "texto": [
+		"- Algumas noites sobem bruma do mar. Longe da terra ela fecha tudo: a bússola gira e o radar mostra o que não existe.",
+		"- Na bruma passam vultos de barcos que não estão lá. Eles somem quando você chega perto.",
+		"- Perto das ilhas e no facho do farol a bruma afina. A lanterna (L) ajuda a enxergar.",
+		"- Cansou? No cais, a aba Noite tem Dormir: em casa, na Vila do Porto, é de graça.",
+		"- Se ouvir um sino na bruma, a oeste de São Pedro, siga o som."]}
+
 const FICHAS := [
 	["Sardinha", "costa", "Pequena e prateada, nada em cardumes enormes perto da praia. Isca de muita gente e almoço de outro tanto."],
 	["Tainha", "costa", "Resistente, vive em águas rasas de areia e lama e aguenta até água salobra. Pula fora d'água quando se assusta."],
@@ -358,6 +367,8 @@ func _titulo_pagina(r: Rect2, titulo: String, esc: float, sub: String = "") -> f
 
 func _pagina_manual(r: Rect2, k: int, esc: float) -> void:
 	var m: Dictionary = MANUAL[k]
+	if String(m.get("extra", "")) == "noite" and not Assombro.LIGADO:   # v0.9.6: na 1.0 a noite não tem medo
+		m = PAGINA_NOITE_LEVE
 	var y: float = _titulo_pagina(r, T.t(String(m.titulo)), esc)
 	var extra: String = String(m.get("extra", ""))
 	if extra == "anel":

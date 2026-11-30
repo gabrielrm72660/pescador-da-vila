@@ -1,4 +1,5 @@
 extends CanvasLayer
+const Teclas = preload("res://scripts/teclas.gd")
 ## v0.7.0: suporte a controle (Xbox / PlayStation / genérico, pelo mapeamento padrão do Godot).
 ## O jogo foi feito para teclado: aqui o controle vira teclas virtuais (o resto do código não muda) e, nos menus,
 ## os botões ganham foco para o direcional andar entre eles, com um contorno dourado mostrando qual está escolhido.
@@ -60,6 +61,7 @@ static func _preparar_acoes() -> void:
 		InputMap.action_add_event("ui_accept", a)
 
 func _tecla(k: Key, apertada: bool = true) -> void:
+	k = Teclas.atual_do_padrao(k) as Key          # v0.9.6: aperta a tecla que o jogador escolheu para a ação
 	var e := InputEventKey.new()
 	e.physical_keycode = k
 	e.keycode = k

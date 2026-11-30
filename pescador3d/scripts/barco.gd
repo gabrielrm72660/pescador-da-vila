@@ -19,6 +19,7 @@ signal bateu_em_barco(intensidade: float)      # outro barco bateu no seu (0..1)
 signal bateu_em_boia(intensidade: float)       # v0.5.12: o casco bateu numa boia (0..1)
 signal combustivel_baixo                       # passou para menos de 20%
 signal combustivel_acabou
+const Teclas = preload("res://scripts/teclas.gd")
 const VELOCIDADE_PORTO: float = 2.57          # m/s = 5 nós: o mínimo que o raso do porto deixa andar
 signal casco_avariado(perda: float, motivo: String)   # motivo: "tempestade", "costa" ou "barco"; perda em pontos de 0..100
 
@@ -181,9 +182,9 @@ func _physics_process(delta: float) -> void:
         var acelerador: float = Input.get_action_strength("barco_acelerar") if InputMap.has_action("barco_acelerar") else Input.get_action_strength("ui_up")
         var re: float = Input.get_action_strength("barco_re") if InputMap.has_action("barco_re") else Input.get_action_strength("ui_down")
         # Teclas físicas são independentes do layout do teclado (W/S).
-        if Input.is_physical_key_pressed(KEY_W):
+        if Teclas.segurando("acelerar"):           # v0.9.6: teclas trocáveis (scripts/teclas.gd)
             acelerador = 1.0
-        if Input.is_physical_key_pressed(KEY_S):
+        if Teclas.segurando("re"):
             re = 1.0
 
         var meta_velocidade: float = 0.0
@@ -224,14 +225,14 @@ func _physics_process(delta: float) -> void:
                 var teto: float = lerpf(VELOCIDADE_PORTO, velocidade_maxima, clampf(inverse_lerp(0.9, 5.0, profundidade_atual), 0.0, 1.0))
                 meta_velocidade = minf(meta_velocidade, teto)
         var taxa: float = aceleracao if meta_velocidade != 0.0 else desaceleracao
-        if Input.is_physical_key_pressed(KEY_SPACE):
+        if Teclas.segurando("frear"):
             meta_velocidade = 0.0
             taxa = 4.2
         # Um motor diesel ganha torque progressivamente. Evita que o barco
         # salte de 0 para 12-14 nós em poucos segundos após a partida.
         var comando_motor: float = 1.0 if (acelerador > 0.0 or re > 0.0) else 0.0
         _acelerador_suave = move_toward(_acelerador_suave, comando_motor, (0.85 if comando_motor > 0.0 else 1.8) * delta)
-        if meta_velocidade != 0.0 and not Input.is_physical_key_pressed(KEY_SPACE):
+        if meta_velocidade != 0.0 and not Teclas.segurando("frear"):
             taxa *= lerpf(0.35, 1.0, _acelerador_suave)
         # A água impõe resistência gradativa (maior com mar de proa/agitado).
         var resistencia_mar: float = 0.0
@@ -253,9 +254,9 @@ func _physics_process(delta: float) -> void:
         leme = 0.0
         var esq: String = "barco_esquerda" if InputMap.has_action("barco_esquerda") else "ui_left"
         var dir: String = "barco_direita" if InputMap.has_action("barco_direita") else "ui_right"
-        if Input.is_physical_key_pressed(KEY_A):
+        if Teclas.segurando("esquerda"):
             leme += 1.0
-        if Input.is_physical_key_pressed(KEY_D):
+        if Teclas.segurando("direita"):
             leme -= 1.0
         leme += Input.get_action_strength(esq) - Input.get_action_strength(dir)
         leme = clampf(leme + puxao_leme, -1.0, 1.0)
