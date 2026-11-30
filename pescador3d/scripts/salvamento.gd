@@ -73,6 +73,7 @@ static func salvar(jogo: Node) -> bool:
                 "combustivel": jogo.barco.combustivel, "saude": jogo.barco.saude, "distancia": jogo.barco.distancia_percorrida},
         "porao": peixes,
         "assombro": jogo.assombro.para_salvar() if jogo.assombro != null else {},
+        "pos": jogo.pos_historia.para_salvar() if jogo.get("pos_historia") != null else {},
     }
     # o save anterior, se estava bom, vira a cópia de segurança
     if not _ler(ARQUIVO).is_empty():
@@ -135,6 +136,9 @@ static func carregar(jogo: Node) -> bool:
         jogo.assombro.zerar()
         if typeof(dados_assombro) == TYPE_DICTIONARY:
             jogo.assombro.carregar(dados_assombro)
+    if jogo.get("pos_historia") != null:                   # v0.9.8: torneio da Vila
+        var dp = d.get("pos", {})
+        jogo.pos_historia.carregar(dp if typeof(dp) == TYPE_DICTIONARY else {})
     jogo.melhorias.motor_30_liberado = jogo.missoes.sao_pedro_concluido()
     jogo.interface.caderno.paginas_bento = jogo.historia.paginas
     if d.has("missao"):

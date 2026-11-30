@@ -28,11 +28,23 @@ var indice: int = 0
 var indice_local: int = 0
 var ilha_atual: String = ""
 var contratos_concluidos: int = 0
+## v0.9.8: na viagem livre (depois da missão 24), de cada 3 encomendas do mercado uma é rara (pos_historia.gd liga).
+var raras_ativas: bool = false
+const CONTRATOS_RAROS := [
+    {"especie": "Agulhão-vela", "quantidade": 1, "premio": 450, "rara": true},
+    {"especie": "Atum", "quantidade": 2, "premio": 480, "rara": true},
+    {"especie": "Olho-de-cão", "quantidade": 3, "premio": 380, "rara": true},
+    {"especie": "Garoupa", "quantidade": 3, "premio": 420, "rara": true},
+    {"especie": "Peixe-lua", "quantidade": 1, "premio": 520, "rara": true},
+    {"especie": "Dourado", "quantidade": 3, "premio": 400, "rara": true},
+]
 
 func atual() -> Dictionary:
     var local: Array = CONTRATOS_LOCAIS.get(ilha_atual, [])
     if not local.is_empty():
         return local[posmod(indice_local, local.size())]
+    if raras_ativas and posmod(indice, 3) == 2:
+        return CONTRATOS_RAROS[posmod(indice / 3, CONTRATOS_RAROS.size())]
     return CONTRATOS[posmod(indice, CONTRATOS.size())]
 
 ## Oscilação leve e determinística; sem saltos de cotação a cada atualização do HUD.
@@ -79,7 +91,8 @@ func premio_venda(porao: Node) -> int:
 
 func texto_contrato(porao: Node) -> String:
     var contrato: Dictionary = atual()
-    return T.t("Encomenda: %d %s (%d/%d) · bônus R$ %d") % [int(contrato.quantidade), T.t(String(contrato.especie)),
+    var modelo: String = "Encomenda rara: %d %s (%d/%d) · bônus R$ %d" if bool(contrato.get("rara", false)) else "Encomenda: %d %s (%d/%d) · bônus R$ %d"
+    return T.t(modelo) % [int(contrato.quantidade), T.t(String(contrato.especie)),
         mini(quantidade_contrato(porao), int(contrato.quantidade)), int(contrato.quantidade), int(contrato.premio)]
 
 func zerar() -> void:

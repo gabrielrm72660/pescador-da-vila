@@ -24,7 +24,8 @@ const Fantasmas = preload("res://scripts/fantasmas.gd")
 const Assombro = preload("res://scripts/assombro.gd")        # v0.8.7: o horror da noite tem preço
 const Desempenho = preload("res://scripts/desempenho.gd")
 const Teclas = preload("res://scripts/teclas.gd")
-const Tutorial = preload("res://scripts/tutorial.gd")         # v0.9.7: os primeiros 10 minutos             # v0.9.6: Opções > Controles
+const Tutorial = preload("res://scripts/tutorial.gd")
+const PosHistoria = preload("res://scripts/pos_historia.gd")   # v0.9.8: torneio, encomendas raras, recordes         # v0.9.7: os primeiros 10 minutos             # v0.9.6: Opções > Controles
 const PainelDev = preload("res://scripts/painel_dev.gd")     # v0.8.7: F8, para testar      # v0.6.0: vultos e miragens da bruma
 var fantasmas: Node3D
 var historia: Node
@@ -73,6 +74,7 @@ var ja_vendeu: bool = false
 var iniciado: bool = false
 var desempenho: Node                   # v0.9.6: scripts/desempenho.gd
 var tutorial: Node                     # v0.9.7: scripts/tutorial.gd
+var pos_historia: Node                 # v0.9.8: scripts/pos_historia.gd
 var em_pausa: bool = false
 var objetivo_cumprido: bool = false
 var tempo_interface: float = 0.0
@@ -298,6 +300,9 @@ func _ready() -> void:
     tutorial = Tutorial.new()                      # v0.9.7: ensina passo a passo até a primeira venda
     add_child(tutorial)
     tutorial.construir(self)
+    pos_historia = PosHistoria.new()
+    add_child(pos_historia)
+    pos_historia.construir(self)
     painel_dev.construir(self)
     var controle := Controle.new()
     add_child(controle)
@@ -398,6 +403,7 @@ func _process(delta: float) -> void:
         if relogio_exploracao >= 1.0:
             relogio_exploracao = 0.0
             _verificar_exploracao()
+            _verificar_borda()
         relogio_salvar += delta
         if relogio_salvar >= INTERVALO_SALVAR:
             salvar()
@@ -522,7 +528,7 @@ func _diagnostico_navegacao() -> void:
     var superficie: float = oceano.altura_em(pos)
     var distancia_porto: float = _ilha_do_cais_mais_perto().distancia_do_cais(pos)
     var mensagem: String = "DIAG: %.1f nós · água %.1fm · fundo %.1fm · cais %.0fm" % [barco.nos(), superficie, fundo, distancia_porto]
-    print("[BRUMA v0.9.7] ", mensagem, " | FPS=", Engine.get_frames_per_second(), " | Cardumes=", cardumes.lista.size())
+    print("[BRUMA v0.9.8] ", mensagem, " | FPS=", Engine.get_frames_per_second(), " | Cardumes=", cardumes.lista.size())
     interface.aviso(mensagem)
 
 ## v0.7.9: buzina náutica [H]. Um toque por vez (não empilha enquanto ainda soa).
@@ -665,6 +671,8 @@ func reiniciar() -> void:
     historia.zerar()
     if tutorial != null:
         tutorial.reiniciar()
+    if pos_historia != null:
+        pos_historia.zerar()
     interface.caderno.paginas_bento = 0
     relogio_exploracao = 0.0
     dinheiro = DINHEIRO_INICIAL
@@ -699,6 +707,23 @@ func altura_terra(pos: Vector3) -> float:
     return h
 
 ## Distância (m) até a ilha mais próxima, medida da borda dela.
+## v0.9.8: borda do mapa. O mar não acaba, mas longe de todas as ilhas não há mais nada: só um aviso, sem empurrar
+## o barco. Aparece ao passar de BORDA_MAPA da costa mais perto e repete a cada minuto enquanto o barco ficar lá fora.
+const BORDA_MAPA := 2000.0
+var _fora_da_borda: bool = false
+var _aviso_borda_t: float = 0.0
+
+func _verificar_borda() -> void:
+    var d: float = distancia_da_costa(barco.global_position)
+    if d > BORDA_MAPA:
+        _aviso_borda_t -= 1.0
+        if not _fora_da_borda or _aviso_borda_t <= 0.0:
+            _fora_da_borda = true
+            _aviso_borda_t = 60.0
+            interface.aviso(Idioma.t("Daqui pra frente não tem mais nada. Melhor voltar."))
+    elif d < BORDA_MAPA - 200.0:
+        _fora_da_borda = false
+
 func distancia_da_costa(pos: Vector3) -> float:
     var d := INF
     for i in ilhas:
@@ -807,6 +832,8 @@ func atracar() -> void:
     som.navegando = false
     interface.fechar_painel()
     missoes.evento("atracar", ilha.nome)
+    if pos_historia != null:
+        pos_historia.atracou(String(ilha.nome))
     _entregar_carga()
     _atualizar_porto()
     salvar()
@@ -1178,12 +1205,15 @@ func _ao_pescar(especie: String, peso: float) -> void:
         return
     som.tocar("peixe", -5.0)
     som.tocar("captura", -7.0)
+    var antes: Dictionary = (colecao.get(especie, {"n": 0, "maior": 0.0}) as Dictionary).duplicate()
     _anotar_no_caderno(especie, peso)
     if qualidade == "Aberrante":
         som.tocar("sussurro", -14.0, 0.8)
         interface.aviso(Idioma.t("%s... mas tem algo errado com ele. Olhos demais, e brilha por dentro.") % Idioma.t(especie))
     else:
         interface.aviso(Idioma.t("%s capturado — qualidade: %s.") % [Idioma.t(especie), Idioma.t(pesca.ultima_qualidade)])
+    if pos_historia != null:
+        pos_historia.pescou(especie, peso, antes)
     missoes.evento("pescar", especie)
 
 ## v0.6.0: quão aberto (longe de terra e de luz) está o mar em volta do barco. Alimenta a bruma: densa em mar aberto,

@@ -352,6 +352,7 @@ void fragment() {
                          * smoothstep(-0.35, 0.05, fundura) * 0.90);
 
     float esteira = 0.0;                                                               // rastro: alarga e some
+    float kelvin = 0.0;
     // A esteira so e avaliada perto do barco: economiza dezenas de iteracoes ao longe.
     if (length(q) < 135.0) {
     for (int i = 0; i < 64; i++) {
@@ -368,9 +369,23 @@ void fragment() {
         float dist_normalizada = length(vec2(longitudinal, transversal));
         float vida = 1.0 - idade;
         esteira = max(esteira, (1.0 - smoothstep(0.22, 1.0, dist_normalizada)) * r.w * vida * vida);
+        // v0.9.8: ondas de Kelvin. Cada ponto da esteira solta um anel que abre a 1/3 da distância que o barco andou
+        // desde então; a borda de todos os anéis juntos é o "V" de 19,5° atrás do barco. Só a parte do anel que forma
+        // o V conta (a que olha para o lado e um pouco para a frente), e só com o barco andando.
+        if (r.w > 0.40) {
+            float andou = r.z * (0.8 + 9.0 * (r.w - 0.25));            // m que o barco andou desde que soltou o ponto
+            float raio_k = andou / 3.0;
+            float dist_k = length(p - r.xy);
+            vec2 dir_k = (p - r.xy) / max(dist_k, 0.001);
+            float anel = 1.0 - smoothstep(0.0, 0.55 + 0.06 * raio_k, abs(dist_k - raio_k));
+            float no_v = smoothstep(0.80, 0.96, abs(dot(dir_k, lado))) * smoothstep(0.05, 0.30, dot(dir_k, barco_frente));
+            kelvin = max(kelvin, anel * no_v * vida * (r.w - 0.40) * 1.25);
+        }
     }
     }
     pedido = max(pedido, esteira);
+    pedido = max(pedido, kelvin * 0.75);
+    base = mix(base, cor_espuma.rgb, kelvin * 0.24);
     // agua remexida atras do barco fica mais clara e esverdeada mesmo sem espuma
     base = mix(base, cor_turquesa.rgb * 1.08, esteira * 0.38);
 

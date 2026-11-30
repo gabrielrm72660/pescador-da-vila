@@ -218,7 +218,8 @@ func titulo() -> String:
 ## O que o HUD mostra. Missões de entrega pedem, antes, uma conversa para pegar a carga.
 func texto() -> String:
     if terminou():
-        return T.t("Pescar, vender e melhorar o barco")
+        var pos: Node = get_node_or_null("../PosHistoria")      # v0.9.8: torneio da Vila
+        return pos.texto_objetivo() if pos != null else T.t("Pescar, vender e melhorar o barco")
     var m: Dictionary = LISTA[indice]
     if (m.tipo == "entregar" or m.get("precisa_oferta", false)) and not oferecidas.has(indice):
         var npc: Dictionary = Npcs.DADOS[m.dado_por]

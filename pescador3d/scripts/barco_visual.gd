@@ -286,6 +286,51 @@ static func equipar(bal: Node3D) -> void:
 	_caixa(raiz, Vector3(0.0, 0.66, -3.0), Vector3(1.15, 0.26, 0.85), branco)
 	for dz in [-0.25, 0.25]:
 		_haste(raiz, Vector3(-0.25, 0.81, -3.0 + dz), Vector3(0.25, 0.81, -3.0 + dz), 0.018, cinza)
+	juntar_malhas(raiz)
+
+## v0.9.8: desempenho. As ~70 peças fixas do Alto-Mar (janelas, porta, antenas, holofotes, balsa, toldo...) eram
+## MeshInstances separadas: cada uma é uma chamada de desenho em cada passada (cor, profundidade e cada faixa de sombra),
+## ~340 por quadro só no barco. Aqui elas viram UMA malha, com uma superfície por material. O radar gira, então fica de fora.
+## Os materiais são os mesmos objetos (a lente do holofote continua acendendo).
+static func juntar_malhas(raiz: Node3D) -> void:
+	var grupos: Dictionary = {}        # material -> SurfaceTool
+	var juntadas: Array = []
+	var base: Transform3D = raiz.global_transform.affine_inverse()
+	for no in raiz.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = no
+		if mi.mesh == null or _dentro_de(mi, raiz, "Radar"):
+			continue
+		var t: Transform3D = base * mi.global_transform
+		for i in mi.mesh.get_surface_count():
+			var mat: Material = mi.get_active_material(i)
+			if not grupos.has(mat):
+				var novo := SurfaceTool.new()
+				novo.begin(Mesh.PRIMITIVE_TRIANGLES)
+				grupos[mat] = novo
+			(grupos[mat] as SurfaceTool).append_from(mi.mesh, i, t)
+		juntadas.append(mi)
+	if juntadas.size() < 2:
+		return
+	var am := ArrayMesh.new()
+	for mat in grupos:
+		var st: SurfaceTool = grupos[mat]
+		st.commit(am)
+		am.surface_set_material(am.get_surface_count() - 1, mat)
+	var junta := MeshInstance3D.new()
+	junta.name = "PecasJuntas"
+	junta.mesh = am
+	raiz.add_child(junta)
+	for mi in juntadas:
+		mi.get_parent().remove_child(mi)
+		mi.free()
+
+static func _dentro_de(no: Node, raiz: Node, nome: String) -> bool:
+	var n: Node = no
+	while n != null and n != raiz:
+		if String(n.name) == nome:
+			return true
+		n = n.get_parent()
+	return false
 
 ## Porta nova na parede de trás: folha pintada (textura do SpriteCook com almofadas no mapa de normais), batente em
 ## relevo, escotilha redonda de latão saltada e maçaneta de alavanca.

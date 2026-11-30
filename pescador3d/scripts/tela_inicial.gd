@@ -5,6 +5,7 @@ extends Control
 signal continuar
 signal novo_jogo
 signal opcoes
+signal creditos
 signal sair
 
 const T = preload("res://scripts/idioma.gd")
@@ -83,6 +84,7 @@ func construir(interface_: Node) -> void:
 	_botao_novo.pressed.connect(_clicar_novo)
 	col.add_child(_botao_novo)
 	col.add_child(ui._t(ui._botao_aq("", "mar", 43.0, Aq.CREME, 25, Vector2(420, 50)), "OPÇÕES", func(): opcoes.emit()))
+	col.add_child(ui._t(ui._botao_aq("", "mar", 43.5, Aq.CREME, 25, Vector2(420, 50)), "CRÉDITOS", func(): creditos.emit()))   # v0.9.8
 	col.add_child(ui._t(ui._botao_aq("", "terracota", 44.0, Aq.CREME, 25, Vector2(420, 50)), "SAIR DO JOGO", func(): sair.emit()))
 
 	var pe: Label = ui._nova_label("", 18, Color(0.80, 0.83, 0.80), true)

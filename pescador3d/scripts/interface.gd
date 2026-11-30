@@ -67,6 +67,17 @@ var _peso: float = 0.0
 var graficos: Node = null        # scripts/opcoes_graficas.gd (Opções > Gráficos mexe nele)
 var paginas: Dictionary = {}     # nome -> VBoxContainer
 var pagina_atual := "principal"
+## v0.9.8: tela de créditos ([o quê, quem]). Tudo do jogo foi feito para ele: sons e músicas sintetizados em
+## ferramentas/sons e ferramentas/musica, barco em ferramentas/gerar_barco.py, pinturas no SpriteCook.
+const CREDITOS := [
+    ["Criado por", "Gabriel Medeiros"],
+    ["Programação, sons e música", "Feitos com o Claude (Anthropic)"],
+    ["Pinturas em guache", "Retratos, peixes, folhas e barcos da bruma gerados no SpriteCook"],
+    ["Motor", "Godot Engine 4.7 · licença MIT · godotengine.org/license"],
+    ["Fontes", "Caveat Brush, Patrick Hand e Noto Sans SC · SIL Open Font License 1.1"],
+    ["Inspiração", "Fernando de Noronha e os pescadores do Nordeste"],
+    ["", "Obrigado por jogar."],
+]
 var _botoes_teclas: Dictionary = {}     # v0.9.6: id da ação -> botão da tecla (Opções > Controles)
 var _capturando: String = ""            # ação esperando a nova tecla ("" = nenhuma)
 var _sens_barra: Range
@@ -129,6 +140,9 @@ func _ready() -> void:
     tela_inicial.opcoes.connect(func():
         menu.visible = true
         _ir_para("opcoes"))
+    tela_inicial.creditos.connect(func():          # v0.9.8
+        menu.visible = true
+        _ir_para("creditos"))
     _construir_menu()
 
 func _nova_label(texto: String, tamanho: int, cor: Color, quebra: bool = false, titulo: bool = false) -> Label:
@@ -329,6 +343,7 @@ func _construir_menu() -> void:
     botao_reiniciar.pressed.connect(_clicar_reiniciar)
     principal.add_child(botao_reiniciar)
     principal.add_child(_t(_botao_aq("", "mar", 9.5, Aq.CREME, 23, Vector2(440, 46)), "OPÇÕES", func(): _ir_para("opcoes")))
+    principal.add_child(_t(_botao_aq("", "mar", 10.5, Aq.CREME, 23, Vector2(440, 46)), "CRÉDITOS", func(): _ir_para("creditos")))
     principal.add_child(_t(_botao_aq("", "terracota", 11.0, Aq.CREME, 23, Vector2(440, 46)), "SAIR DO JOGO", func(): sair_pressed.emit()))
     principal.add_child(_ornamento(12.0, Color(Aq.NANQUIM, 0.35)))
     var atalhos := _nova_label("", 18, COR_SUAVE, true)
@@ -372,6 +387,21 @@ func _construir_menu() -> void:
     var graf := _nova_pagina(col, "graficos")
     _construir_graficos(graf)
     graf.add_child(_t(_botao_aq("", "terracota", 33.0, Aq.CREME, 23, Vector2(440, 46)), "VOLTAR", func(): _ir_para("opcoes")))
+
+    # ---- v0.9.8: Créditos
+    var cred := _nova_pagina(col, "creditos")
+    for par in CREDITOS:
+        var rot := _nova_label("", 17, COR_SUAVE)
+        _t(rot, String(par[0]))
+        rot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        cred.add_child(rot)
+        var val := _nova_label("", 21, COR_TITULO, true)
+        _t(val, String(par[1]))
+        val.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        val.custom_minimum_size = Vector2(560, 0)
+        cred.add_child(val)
+    cred.add_child(_ornamento(12.0, Color(Aq.NANQUIM, 0.35)))
+    cred.add_child(_t(_botao_aq("", "terracota", 36.0, Aq.CREME, 23, Vector2(440, 46)), "VOLTAR", func(): _ir_para("principal")))
 
     # ---- v0.9.6: Controles: trocar teclas e sensibilidade do mouse
     var ctrl := _nova_pagina(col, "controles")
@@ -435,6 +465,9 @@ func _atualizar_cabecalho() -> void:
         "audio":
             titulo_menu.text = T.t("ÁUDIO")
             subtitulo_menu.text = T.t("Cada som tem o seu volume.")
+        "creditos":
+            titulo_menu.text = T.t("CRÉDITOS")
+            subtitulo_menu.text = Marca.NOME + " " + Marca.VERSAO
         "controles":
             titulo_menu.text = T.t("CONTROLES")
             subtitulo_menu.text = T.t("Clique numa ação e aperte a tecla nova. Esc cancela.")
@@ -1165,7 +1198,8 @@ func _construir_controles(col: VBoxContainer) -> void:
     _t(padrao, "Voltar ao padrão", func():
         Teclas.restaurar()
         _capturando = ""
-        _atualizar_controles())
+        _atualizar_controles()
+        _aplicar_idioma())
     fila.add_child(padrao)
 
 func _pedir_tecla(id: String) -> void:
@@ -1196,6 +1230,7 @@ func _input(event: InputEvent) -> void:
             return
     _capturando = ""
     _atualizar_controles()
+    _aplicar_idioma()                     # v0.9.8: os textos fixos passam a mostrar a tecla nova
 
 func _construir_volume(col: VBoxContainer) -> void:
     var grade := GridContainer.new()

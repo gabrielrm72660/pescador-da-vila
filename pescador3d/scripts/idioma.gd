@@ -7,6 +7,7 @@ extends RefCounted
 
 const Conteudo = preload("res://scripts/idioma_conteudo.gd")
 const Chines = preload("res://scripts/idioma_zh.gd")
+const Teclas = preload("res://scripts/teclas.gd")
 
 const ARQUIVO := "user://pescador.cfg"
 const IDIOMAS := ["pt", "es", "en", "zh"]
@@ -15,7 +16,11 @@ const NOME_IDIOMA := {"pt": "Português", "es": "Español", "en": "English", "zh
 static var lingua: String = "pt"
 static var _carregado: bool = false
 
+## v0.9.8: o texto traduzido sai com as teclas que o jogador escolheu (scripts/teclas.gd).
 static func t(texto: String) -> String:
+    return Teclas.ajustar(_traduzir(texto))
+
+static func _traduzir(texto: String) -> String:
     if not _carregado:
         carregar()
     if lingua == "pt":

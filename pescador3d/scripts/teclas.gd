@@ -86,6 +86,7 @@ static func definir(id: String, k: int) -> bool:
 			_atual[outro] = antiga
 	_atual[id] = k
 	salvar()
+	_trocas_ok = false
 	return true
 
 static func restaurar() -> void:
@@ -95,6 +96,7 @@ static func restaurar() -> void:
 	sensibilidade = 1.0
 	inverter_y = false
 	salvar()
+	_trocas_ok = false
 
 ## Tecla apertada -> tecla padrão da ação que ela faz agora. Tecla padrão que o jogador tirou de uma ação (e não
 ## pôs em outra) não faz mais nada (KEY_NONE). Teclas que não são de ação nenhuma passam como estão.
@@ -127,3 +129,85 @@ static func nome(k: int) -> String:
 		KEY_SPACE: return "Espaço"
 		KEY_TAB: return "Tab"
 	return s if s != "" else "?"
+
+## v0.9.8: os textos do jogo foram escritos com as teclas padrão ("[F]", "(L)", "aperte F", "W A S D"...). Se o jogador
+## trocou alguma, ajustar() troca a letra no texto já traduzido (idioma.gd chama em todo T.t). Sem troca, nada muda.
+static var _trocas: Array = []          # [padrão (texto), atual (texto)] das ações trocadas
+static var _trocas_ok: bool = false
+const _ROTULO_PADRAO := {KEY_SPACE: "ESPAÇO", KEY_TAB: "TAB"}
+const _LINHA_INICIO := ["F", "B", "N", "J"]      # "- F lança a linha", "F: atracar": só estas, para não pegar "- A linha"
+
+static func _rotulo_padrao(k: int) -> String:
+	return String(_ROTULO_PADRAO.get(k, OS.get_keycode_string(k)))
+
+static func _montar_trocas() -> void:
+	_carregar()
+	_trocas.clear()
+	for a in ACOES:
+		var atual: int = int(_atual[a[0]])
+		if atual != int(a[2]):
+			_trocas.append([_rotulo_padrao(int(a[2])), nome(atual)])
+	_trocas_ok = true
+
+static var _cache: Dictionary = {}
+
+static func ajustar(texto: String) -> String:
+	if not _trocas_ok:
+		_montar_trocas()
+		_cache.clear()
+	if _trocas.is_empty() or texto == "":
+		return texto
+	if _cache.has(texto):
+		return _cache[texto]
+	if _cache.size() > 2000:
+		_cache.clear()
+	var saida: String = _ajustar_sem_cache(texto)
+	_cache[texto] = saida
+	return saida
+
+static func _ajustar_sem_cache(texto: String) -> String:
+	var saida: String = texto
+	var mapa: Dictionary = {}
+	for t in _trocas:
+		mapa[String(t[0]).to_upper()] = String(t[1])
+	# W A S D juntos (menu inicial)
+	if saida.contains("W A S D"):
+		saida = saida.replace("W A S D", "%s %s %s %s" % [mapa.get("W", "W"), mapa.get("A", "A"), mapa.get("S", "S"), mapa.get("D", "D")])
+	var re := RegEx.new()
+	# [F]  (L)  [TAB]
+	re.compile("([\\[(])([A-Z]{1,6})([\\])])")
+	saida = _trocar(re, saida, mapa, 2)
+	# (B e N) / (B and N)
+	re.compile("\\(([A-Z]) (e|and|y) ([A-Z])\\)")
+	for m in re.search_all(saida):
+		var a: String = String(mapa.get(m.get_string(1), m.get_string(1)))
+		var b: String = String(mapa.get(m.get_string(3), m.get_string(3)))
+		saida = saida.replace(m.get_string(), "(%s %s %s)" % [a, m.get_string(2), b])
+	# aperte F / aperta F / press F / pulsa F
+	re.compile("(?i)\\b(aperte|aperta|apertar|press|pulsa|presiona|aprieta) ([A-Z])\\b")
+	for m in re.search_all(saida):
+		var k: String = m.get_string(2)
+		if mapa.has(k):
+			saida = saida.replace(m.get_string(), "%s %s" % [m.get_string(1), mapa[k]])
+	# começo de linha: "F: atracar", "- F lança"
+	re.compile("(^|\\n|- )([FBNJ])(:| )")
+	for m in re.search_all(saida):
+		var k2: String = m.get_string(2)
+		if mapa.has(k2) and k2 in _LINHA_INICIO:
+			saida = saida.replace(m.get_string(), m.get_string(1) + String(mapa[k2]) + m.get_string(3))
+	# ESPAÇO / SPACE
+	if mapa.has("ESPAÇO"):
+		for palavra in ["ESPAÇO", "SPACE", "ESPACIO"]:
+			saida = saida.replace(palavra, String(mapa["ESPAÇO"]).to_upper())
+	return saida
+
+static func _trocar(re: RegEx, texto: String, mapa: Dictionary, grupo: int) -> String:
+	var saida := ""
+	var pos := 0
+	for m in re.search_all(texto):
+		saida += texto.substr(pos, m.get_start() - pos)
+		var k: String = m.get_string(grupo)
+		saida += m.get_string(1) + String(mapa.get(k, k)) + m.get_string(3)
+		pos = m.get_end()
+	return saida + texto.substr(pos)
+
