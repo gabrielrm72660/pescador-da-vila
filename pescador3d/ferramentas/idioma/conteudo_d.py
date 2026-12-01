@@ -323,4 +323,7 @@ D = {
     "Encomenda rara: %d %s (%d/%d) · bônus R$ %d": en("Rare order: %d %s (%d/%d) · bonus R$ %d"),
     # ================= v0.9.10 =================
     "Você chegou ao destino marcado na carta.": en("You reached the destination marked on the chart."),
+    # ================= v0.9.11: abas do livro do pescador =================
+    "Manual": en("Manual"),
+    "Diário": en("Journal"),
 }

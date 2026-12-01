@@ -353,6 +353,7 @@ func _ready() -> void:
     interface.hud.porao = porao
     interface.conectar_mapa(barco, ilhas)
     interface.mapa.configurar_extras(recifes.pontos_carta())
+    oceano.configurar_recifes(recifes.LOCAIS)              # v0.9.11: água clara sobre recifes e bancos
     interface.mapa.configurar_batimetria(self)
     _preparar_minimapa()
     interface.hud.devolveu.connect(func(item): interface.aviso(Idioma.t("%s devolvido ao mar.") % Idioma.t(String(item.especie))))
@@ -536,7 +537,7 @@ func _diagnostico_navegacao() -> void:
     var superficie: float = oceano.altura_em(pos)
     var distancia_porto: float = _ilha_do_cais_mais_perto().distancia_do_cais(pos)
     var mensagem: String = "DIAG: %.1f nós · água %.1fm · fundo %.1fm · cais %.0fm" % [barco.nos(), superficie, fundo, distancia_porto]
-    print("[BRUMA v0.9.10] ", mensagem, " | FPS=", Engine.get_frames_per_second(), " | Cardumes=", cardumes.lista.size())
+    print("[BRUMA v0.9.11] ", mensagem, " | FPS=", Engine.get_frames_per_second(), " | Cardumes=", cardumes.lista.size())
     interface.aviso(mensagem)
 
 ## v0.7.9: buzina náutica [H]. Um toque por vez (não empilha enquanto ainda soa).

@@ -81,6 +81,8 @@ func _ready() -> void:
 ## Triangulos: ~33 mil nas tres; muda so o tamanho das celulas (e ate onde o mar chega).
 func definir_qualidade(q: int) -> void:
     q = clampi(q, 0, CELULA_FINA.size() - 1)
+    if _material != null:
+        _material.set_shader_parameter("chuva_detalhe", 0.0 if q == 0 else 1.0)    # v0.9.11
     if _malha_q == q and mesh is ArrayMesh:
         return
     _malha_q = q
@@ -183,6 +185,21 @@ func configurar_costas(ilhas: Array) -> void:
                 arr.append(Vector3(1000000.0, 1000000.0, 0.0))
         _material.set_shader_parameter("ilhas_mar", arr)
         _material.set_shader_parameter("n_ilhas_mar", mini(12, _costas.size()))
+
+## v0.9.11: recifes e bancos (scripts/recifes.gd LOCAIS) clareiam a água por cima, no próprio shader do mar.
+func configurar_recifes(locais: Array) -> void:
+    if _material == null:
+        return
+    var arr: Array = []
+    for j in 8:
+        if j < locais.size():
+            var l: Dictionary = locais[j]
+            var forca: float = 0.40 if String(l.zona) == "recife" else 0.22
+            arr.append(Vector4(l.centro.x, l.centro.y, float(l.raio), forca))
+        else:
+            arr.append(Vector4(1000000.0, 1000000.0, 1.0, 0.0))
+    _material.set_shader_parameter("recifes_mar", arr)
+    _material.set_shader_parameter("n_recifes", mini(8, locais.size()))
 
 func distancia_costeira(pos: Vector3) -> float:
     var menor: float = 99999.0

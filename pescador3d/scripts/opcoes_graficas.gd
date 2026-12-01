@@ -502,6 +502,7 @@ func aplicar() -> void:
         if not _original_particulas.has(chave):
             _original_particulas[chave] = efeito.amount
         efeito.amount = maxi(4, roundi(int(_original_particulas[chave]) * [0.35, 0.65, 1.0, 1.3][q]))
+        efeito.set_meta("fator", [0.35, 0.65, 1.0, 1.3][q])     # v0.9.11: a chuva (clima.gd) muda a quantidade sozinha e usa isto
     _aplicar_sobreposicoes()
     if cinema != null:
         cinema.aplicar()

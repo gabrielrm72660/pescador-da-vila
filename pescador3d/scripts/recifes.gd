@@ -19,10 +19,8 @@ func _criar_rochedos() -> void:
     var pedra := StandardMaterial3D.new()
     pedra.albedo_color = Color(0.43, 0.47, 0.45)
     pedra.roughness = 0.98
-    var fundo := StandardMaterial3D.new()
-    fundo.albedo_color = Color(0.30, 0.56, 0.55, 0.28)
-    fundo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    fundo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    # v0.9.11: o disco de fundo (sem luz, embaixo da água) saiu: aparecia chapado nos cavados do temporal. A água clara
+    # sobre o recife agora vem do shader do mar (oceano.gd configurar_recifes).
     for local in LOCAIS:
         var nome: String = String(local.nome)
         var c: Vector2 = local.centro
@@ -30,16 +28,6 @@ func _criar_rochedos() -> void:
         var grupo := Node3D.new()
         grupo.name = nome.replace(" ", "")
         add_child(grupo)
-        var disco := MeshInstance3D.new()
-        var malha := CylinderMesh.new()
-        malha.top_radius = raio * 0.82
-        malha.bottom_radius = raio * 0.94
-        malha.height = 0.2
-        malha.radial_segments = 28
-        disco.mesh = malha
-        disco.material_override = fundo
-        disco.position = Vector3(c.x, -1.5, c.y)
-        grupo.add_child(disco)
         if String(local.zona) != "recife":
             continue
         var rng := RandomNumberGenerator.new()

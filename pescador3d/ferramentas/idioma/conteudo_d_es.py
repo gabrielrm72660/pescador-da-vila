@@ -314,4 +314,7 @@ ES = [
     "Encargo raro: %d %s (%d/%d) · bono R$ %d",
     # ================= v0.9.10 =================
     "Llegaste al destino marcado en la carta.",
+    # ================= v0.9.11 =================
+    "Manual",
+    "Diario",
 ]

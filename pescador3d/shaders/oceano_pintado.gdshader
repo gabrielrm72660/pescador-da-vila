@@ -20,6 +20,7 @@ uniform float vaga_tempestade = 0.0;          // v0.9.7: amplitude relativa da v
 const float K_VAGA = 0.055;
 uniform float cobertura : hint_range(0.0, 1.0, 0.01) = 0.0;     // ceu coberto (nublado, chuva, temporal): esfria e escurece a agua (enviada por scripts/clima.gd)
 uniform float chuva_mar : hint_range(0.0, 1.0, 0.01) = 0.0;     // chuva batendo na agua: aneis de gota e superficie picada (idem)
+uniform float chuva_detalhe = 1.0;            // v0.9.11: 0 na qualidade Baixa (sem anéis de gota: poupa a placa integrada no temporal)
 // Proteção costeira: mesma interpolação em scripts/oceano.gd.
 uniform vec2 ilha_centro_a = vec2(1000000.0);
 uniform vec2 ilha_centro_b = vec2(1000000.0);
@@ -29,6 +30,8 @@ uniform float ilha_raio_b = 0.0;
 uniform float ilha_raio_c = 0.0;
 uniform vec3 ilhas_mar[12];                 // v0.5.8: (x, z, raio) de até 12 ilhas
 uniform int n_ilhas_mar = 0;
+uniform vec4 recifes_mar[8];                // v0.9.11: (x, z, raio, força) dos recifes e bancos em alto-mar
+uniform int n_recifes = 0;
 uniform vec2 direcao_vento = vec2(0.84, -0.54);
 uniform float brilho : hint_range(0.0, 1.0, 0.01) = 0.55;
 uniform float brilho_especular : hint_range(0.0, 1.0, 0.01) = 0.38;
@@ -239,7 +242,7 @@ void fragment() {
     vec2 n_media = texture(tex_ondas, p * 0.037 - desl_media).xy * 2.0 - 1.0;
     vec2 n_fina = texture(tex_marolas, p * 0.17 - desl_fina).xy * 2.0 - 1.0;
     vec2 relevo = (n_larga * 0.36 + n_media * 0.41 + n_fina * (0.20 + 0.25 * agitacao_mar) * perto) * forca_relevo;
-    if (chuva_mar > 0.001) {
+    if (chuva_mar * chuva_detalhe > 0.001) {
         // chuva: gotas em duas escalas + a superficie picada por gotas miudas (so perto, onde da para ver)
         vec2 gotas = gotas_chuva(p, tempo_mar, 1.9) + gotas_chuva(p + vec2(17.3, 5.1), tempo_mar * 1.13 + 3.0, 3.4) * 0.8;
         relevo += gotas * chuva_mar * perto * 2.0;
@@ -297,6 +300,14 @@ void fragment() {
     float raso = (1.0 - smoothstep(0.4, 9.0, fundura));
     base = mix(base, cor_raso.rgb * mix(0.92, 1.08, pincelada), raso * 0.80);
     base = mix(base, vec3(0.74, 0.84, 0.70), (1.0 - smoothstep(0.1, 1.3, fundura)) * 0.45);
+    // v0.9.11: recifes e bancos em alto-mar: água mais clara sobre o fundo raso. Antes era um disco sem luz embaixo da
+    // água (scripts/recifes.gd) que só aparecia nos cavados do temporal, como uma mancha turquesa chapada.
+    for (int r = 0; r < n_recifes; r++) {
+        vec4 rc = recifes_mar[r];
+        float dr = length(p - rc.xy) / max(rc.z, 1.0);
+        float sobre = (1.0 - smoothstep(0.45, 1.15, dr)) * rc.w;
+        base = mix(base, cor_raso.rgb * mix(0.80, 0.98, pincelada), sobre);
+    }
     // Causticas lentas perto da praia, so onde o fundo e suficientemente raso.
     float raso_visivel = (1.0 - smoothstep(0.8, 6.5, fundura)) * smoothstep(-0.6, 0.4, fundura);
     float malha_luz = texture(tex_espuma, p * 0.095 + vento * t * 0.015).r;

@@ -106,7 +106,9 @@ func _process(delta: float) -> void:
         var ligar_chuva: bool = correndo and (modo_clima == 3 or modo_clima == 4 or (modo_clima == 0 and agua_forte))
         if _chuva.emitting != ligar_chuva:
             _chuva.emitting = ligar_chuva
-        var qtd: int = 320 if (modo_clima == 4 or agua_forte) else 175
+        # v0.9.11: respeita a redução de partículas da qualidade (opcoes_graficas.gd: Baixa 35%). Antes o temporal
+        # sempre voltava a 320 gotas, mesmo na Baixa.
+        var qtd: int = maxi(8, roundi((320.0 if (modo_clima == 4 or agua_forte) else 175.0) * float(_chuva.get_meta("fator", 1.0))))
         if _chuva.amount != qtd:
             _chuva.amount = qtd
     _chuva_mar = move_toward(_chuva_mar, _chuva_alvo(), delta * 0.30)
