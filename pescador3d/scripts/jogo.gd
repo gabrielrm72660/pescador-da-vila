@@ -537,7 +537,7 @@ func _diagnostico_navegacao() -> void:
     var superficie: float = oceano.altura_em(pos)
     var distancia_porto: float = _ilha_do_cais_mais_perto().distancia_do_cais(pos)
     var mensagem: String = "DIAG: %.1f nós · água %.1fm · fundo %.1fm · cais %.0fm" % [barco.nos(), superficie, fundo, distancia_porto]
-    print("[BRUMA v0.9.12] ", mensagem, " | FPS=", Engine.get_frames_per_second(), " | Cardumes=", cardumes.lista.size())
+    print("[BRUMA v0.9.13] ", mensagem, " | FPS=", Engine.get_frames_per_second(), " | Cardumes=", cardumes.lista.size())
     interface.aviso(mensagem)
 
 ## v0.7.9: buzina náutica [H]. Um toque por vez (não empilha enquanto ainda soa).
@@ -1100,7 +1100,7 @@ func _comprar_noite(o_que: String) -> void:
 ## ou quando o texto da missão já diz o lugar ("Falar com X (ilha)", "Atracar na Ilha das Rocas").
 func _local_da_missao() -> String:
     if missoes.terminou():
-        return ""
+        return _linha_encomenda("")              # viagem livre: a encomenda do mercado (às vezes rara) e onde entregar
     var m: Dictionary = missoes.atual()
     var falta_conversa: bool = (m.tipo == "entregar" or m.get("precisa_oferta", false)) and not missoes.oferecidas.has(missoes.indice)
     if falta_conversa:
@@ -1110,30 +1110,34 @@ func _local_da_missao() -> String:
             var quem: Dictionary = Npcs.DADOS[String(m.get("fim_por", m.dado_por))]
             return Idioma.t("Entregar a %s · %s") % [Idioma.t(String(quem.nome)), Idioma.t(String(m.alvo))]
         "contrato":
-            # encomenda: no cais pedido, ou em qualquer cais que use a encomenda geral (os que não têm pedido próprio)
-            var portos: Array = []
-            if String(m.alvo) != "":
-                portos.append(String(m.alvo))
-            else:
-                for i in ilhas:
-                    if i.tem_cais and not economia.CONTRATOS_LOCAIS.has(String(i.nome)):
-                        portos.append(String(i.nome))
-            if portos.is_empty():
-                return ""
-            var c: Dictionary = economia.contrato_em(portos[0])
-            var tem: int = 0
-            for item in porao.itens:
-                if String(item.especie) == String(c.especie):
-                    tem += 1
-            var onde: String = Idioma.t(portos[0])
-            for k in range(1, portos.size()):
-                onde = Idioma.t("%s ou %s") % [onde, Idioma.t(portos[k])]
-            return Idioma.t("Entrega: %d %s (%d/%d) · %s") % [int(c.quantidade), Idioma.t(String(c.especie)),
-                    mini(tem, int(c.quantidade)), int(c.quantidade), onde]
+            return _linha_encomenda(String(m.alvo))
         "atracar":
             if m.get("precisa_oferta", false):
                 return Idioma.t("Onde: %s") % Idioma.t(String(m.alvo))
     return ""
+
+## "Entrega: 3 Tainha (1/3) · Vila do Porto ou Ilha das Rocas": a encomenda que vale no cais pedido (alvo) ou,
+## sem alvo, nos cais de encomenda geral (os que não têm pedido próprio), com quantas o porão já tem.
+func _linha_encomenda(alvo: String) -> String:
+    var portos: Array = []
+    if alvo != "":
+        portos.append(alvo)
+    else:
+        for i in ilhas:
+            if i.tem_cais and not economia.CONTRATOS_LOCAIS.has(String(i.nome)):
+                portos.append(String(i.nome))
+    if portos.is_empty():
+        return ""
+    var c: Dictionary = economia.contrato_em(portos[0])
+    var tem: int = 0
+    for item in porao.itens:
+        if String(item.especie) == String(c.especie):
+            tem += 1
+    var onde: String = Idioma.t(portos[0])
+    for k in range(1, portos.size()):
+        onde = Idioma.t("%s ou %s") % [onde, Idioma.t(portos[k])]
+    var modelo: String = "Encomenda rara: %d %s (%d/%d) · %s" if bool(c.get("rara", false)) else "Entrega: %d %s (%d/%d) · %s"
+    return Idioma.t(modelo) % [int(c.quantidade), Idioma.t(String(c.especie)), mini(tem, int(c.quantidade)), int(c.quantidade), onde]
 
 func vender() -> void:
     if not atracado or porao.n_peixes() - porao.n_aberrantes() <= 0:

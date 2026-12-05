@@ -35,6 +35,11 @@ var _pior_ms: float = 0.0
 var _rapidos: int = 0                # quadros bons seguidos durante uma queda (para saber que acabou)
 var _trancos: int = 0                # quadros isolados acima de 100 ms
 var _iniciou_sessao: bool = false
+## v0.9.13: pistas para os trancos sem shader (RX 6600, 05/12): quantos nós nasceram, quanto a memória de vídeo
+## subiu (textura/malha enviada à placa), se o jogo acabou de salvar e se foi logo depois de começar/continuar.
+var _nos_antes: int = 0
+var _vram_antes: float = 0.0
+var _tempo_jogando: float = 0.0
 var quedas_na_sessao: int = 0
 
 func construir(jogo_: Node) -> void:
@@ -44,6 +49,7 @@ func construir(jogo_: Node) -> void:
 
 func _process(delta: float) -> void:
 	if jogo == null or not bool(jogo.iniciado):
+		_tempo_jogando = 0.0
 		return
 	var ms: float = delta * 1000.0
 	var vp: RID = get_viewport().get_viewport_rid()
@@ -52,9 +58,24 @@ func _process(delta: float) -> void:
 	var pipes: int = _pipelines()
 	var novos: int = pipes - _pipelines_antes
 	_pipelines_antes = pipes
+	var nos: int = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var vram: float = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0
+	if _tempo_jogando == 0.0:                       # primeiro quadro jogando: só guarda a referência
+		_nos_antes = nos
+		_vram_antes = vram
+	var nos_novos: int = nos - _nos_antes
+	var vram_nova: float = vram - _vram_antes
+	_nos_antes = nos
+	_vram_antes = vram
+	_tempo_jogando += delta
 	if ms > 100.0 and not _em_queda:
 		_trancos += 1
-		_escrever("TRANCO  %.0f ms num quadro só (GPU %.1f ms) · shaders compilados agora: %d · %s" % [ms, gpu, novos, _contexto()])
+		var pistas: String = "nós %+d · memória de vídeo %+.1f MB" % [nos_novos, vram_nova]
+		if float(jogo.get("relogio_salvar")) < 0.25:
+			pistas += " · salvou agora"
+		if _tempo_jogando < 3.0:
+			pistas += " · logo depois de começar/continuar"
+		_escrever("TRANCO  %.0f ms num quadro só (GPU %.1f ms) · shaders compilados agora: %d · %s · %s" % [ms, gpu, novos, pistas, _contexto()])
 	if ms > _limite_ms():
 		if not _em_queda:
 			_em_queda = true

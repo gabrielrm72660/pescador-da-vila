@@ -1,4 +1,5 @@
 extends Control
+const _TECLAS = preload("res://scripts/teclas.gd")
 ## v0.6.0: tela inicial. O jogo abre aqui (câmera passeando em volta da vila, na hora dourada) e só depois
 ## de escolher vai para o barco. Nome e ícone do jogo vêm de scripts/marca.gd.
 
@@ -115,7 +116,8 @@ func construir(interface_: Node) -> void:
 	espaco2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tudo.add_child(espaco2)
 	var pe: Label = ui._nova_label("", 18, Color(0.80, 0.83, 0.80), true)
-	ui._t(pe, "W A S D  navegar   •   F  pescar e atracar   •   I  porão   •   TAB  diário   •   M  carta   •   ESC  menu")
+	_pe = pe
+	pe.text = T.t(PE_TECLADO)
 	pe.custom_minimum_size = Vector2(0, 30)
 	tudo.add_child(pe)
 	var versao: Label = ui._nova_label(Marca.VERSAO, 16, Color(0.75, 0.78, 0.76), false)
@@ -140,7 +142,20 @@ func mostrar(tem_salva: bool) -> void:
 	visible = true
 	atualizar_textos()
 
+## v0.9.13: o rodapé de atalhos mostra os botões quando o jogador está no controle de videogame.
+const PE_TECLADO := "W A S D  navegar   •   F  pescar e atracar   •   I  porão   •   TAB  diário   •   M  carta   •   ESC  menu"
+const PE_CONTROLE := "LS / RT / LT  navegar   •   A  pescar e atracar   •   X  porão   •   View  diário   •   D-pad ↑  carta   •   Menu  menu"
+var _pe: Label
+var _pe_controle := false
+
+func _process(_d: float) -> void:
+	if _pe != null and visible and _TECLAS.controle != _pe_controle:
+		_pe_controle = _TECLAS.controle
+		_pe.text = T.t(PE_CONTROLE if _pe_controle else PE_TECLADO)
+
 func atualizar_textos() -> void:
+	if _pe != null:
+		_pe.text = T.t(PE_CONTROLE if _TECLAS.controle else PE_TECLADO)
 	_titulo.text = Marca.NOME
 	_botao_continuar.text = T.t("CONTINUAR A VIAGEM") if _tem_salva else T.t("COMEÇAR A VIAGEM")
 	_botao_novo.visible = _tem_salva

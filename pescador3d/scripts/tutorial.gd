@@ -72,7 +72,7 @@ func comecar() -> void:
 	_inicio = jogo.barco.global_position
 
 func _k(id: String) -> String:
-	return "[" + Teclas.nome(Teclas.tecla(id)) + "]"
+	return "[" + Teclas.rotulo(id) + "]"        # v0.9.13: com o controle, o botão
 
 func _frase() -> String:
 	match passo:

@@ -80,6 +80,13 @@ const CREDITOS := [
 ]
 var _botoes_teclas: Dictionary = {}     # v0.9.6: id da ação -> botão da tecla (Opções > Controles)
 var _capturando: String = ""            # ação esperando a nova tecla ("" = nenhuma)
+var _capturando_botao: String = ""      # v0.9.13: ação esperando o botão novo do controle
+var _botoes_controle: Dictionary = {}   # v0.9.13: id da ação -> botão (Opções > Controles > Controle de videogame)
+var _aba_controles: String = "teclado"
+var _ctrl_teclado: VBoxContainer
+var _ctrl_controle: VBoxContainer
+var _aba_teclado: Button
+var _aba_controle: Button
 var _sens_barra: Range
 var _sens_valor: Label
 var _botao_inverter: Button
@@ -430,6 +437,8 @@ func _t(controle: Control, chave: String, acao: Callable = Callable()) -> Contro
 
 func _ir_para(nome: String) -> void:
     pagina_atual = nome
+    if nome == "controles":
+        _aba_controles = "controle" if Teclas.controle else "teclado"   # v0.9.13: abre na aba do que está em uso
     if nome == "principal" and no_titulo and menu != null and menu.visible:
         menu.visible = false                   # nas opções vindas da tela inicial, "voltar" volta para ela
         return
@@ -443,6 +452,7 @@ func _ir_para(nome: String) -> void:
         _atualizar_controles()
     else:
         _capturando = ""
+        _capturando_botao = ""
     _reencaixar()
 
 ## Título e subtítulo conforme a página e o estado (início ou pausa).
@@ -470,7 +480,7 @@ func _atualizar_cabecalho() -> void:
             subtitulo_menu.text = Marca.NOME + " " + Marca.VERSAO
         "controles":
             titulo_menu.text = T.t("CONTROLES")
-            subtitulo_menu.text = T.t("Clique numa ação e aperte a tecla nova. Esc cancela.")
+            subtitulo_menu.text = T.t("Clique numa ação e aperte o botão novo no controle. B volta e Start abre o menu (fixos).") if _aba_controles == "controle" else T.t("Clique numa ação e aperte a tecla nova. Esc cancela.")
         "graficos":
             titulo_menu.text = T.t("GRÁFICOS")
             subtitulo_menu.text = T.t("Qualidade e desempenho (o mesmo do F10).")
@@ -1136,7 +1146,26 @@ func _atualizar_npcs_do_porto(lista: Array) -> void:
 const NOMES_VOLUME := {"geral": "Geral", "musica": "Música", "mar": "Mar e ondas", "vento": "Vento", "chuva": "Chuva e trovões", "barco": "Motor e casco", "efeitos": "Efeitos"}
 ## v0.9.6: a página Controles. Duas colunas de ações (nome + botão com a tecla), sensibilidade do mouse,
 ## inverter o eixo vertical e voltar ao padrão. As teclas ficam em scripts/teclas.gd.
-func _construir_controles(col: VBoxContainer) -> void:
+func _construir_controles(col_pagina: VBoxContainer) -> void:
+    # v0.9.13: duas abas, Teclado e Controle de videogame (o Gabriel: trocar os botões do controle a gosto)
+    var abas := HBoxContainer.new()
+    abas.add_theme_constant_override("separation", 10)
+    abas.alignment = BoxContainer.ALIGNMENT_CENTER
+    col_pagina.add_child(abas)
+    _aba_teclado = _botao_aq("", "mar", 88.0, Aq.CREME, 19, Vector2(240, 40))
+    _t(_aba_teclado, "Teclado", func(): _escolher_aba_controles("teclado"))
+    abas.add_child(_aba_teclado)
+    _aba_controle = _botao_aq("", "mar", 89.0, Aq.CREME, 19, Vector2(240, 40))
+    _t(_aba_controle, "Controle de videogame", func(): _escolher_aba_controles("controle"))
+    abas.add_child(_aba_controle)
+    _ctrl_controle = VBoxContainer.new()
+    _ctrl_controle.add_theme_constant_override("separation", 8)
+    col_pagina.add_child(_ctrl_controle)
+    _construir_botoes_controle(_ctrl_controle)
+    _ctrl_teclado = VBoxContainer.new()
+    _ctrl_teclado.add_theme_constant_override("separation", 8)
+    col_pagina.add_child(_ctrl_teclado)
+    var col: VBoxContainer = _ctrl_teclado
     var grade := GridContainer.new()
     grade.columns = 2
     grade.add_theme_constant_override("h_separation", 22)
@@ -1202,11 +1231,74 @@ func _construir_controles(col: VBoxContainer) -> void:
         _aplicar_idioma())
     fila.add_child(padrao)
 
+## v0.9.13: a aba do controle: uma linha por ação com o botão escolhido. Leme, motor e câmera ficam nos
+## analógicos e gatilhos (fixos); B volta e Start abre o menu (fixos).
+func _construir_botoes_controle(col: VBoxContainer) -> void:
+    var grade := GridContainer.new()
+    grade.columns = 2
+    grade.add_theme_constant_override("h_separation", 22)
+    grade.add_theme_constant_override("v_separation", 2)
+    col.add_child(grade)
+    var n: float = 0.0
+    for a in Teclas.ACOES:
+        var id: String = a[0]
+        n += 1.0
+        var h := HBoxContainer.new()
+        h.add_theme_constant_override("separation", 8)
+        var rotulo := _nova_label("", 17, COR_TEXTO)
+        _t(rotulo, String(a[1]))
+        rotulo.custom_minimum_size = Vector2(250, 0)
+        rotulo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+        rotulo.clip_text = true
+        h.add_child(rotulo)
+        var b := _botao_aq("", "ocre" if Teclas.EIXOS.has(id) else "mar", 120.0 + n, Aq.CREME, 17, Vector2(120, 34))
+        if Teclas.EIXOS.has(id):
+            b.tooltip_text = T.t("Fica no analógico ou no gatilho: não se troca.")
+            b.pressed.connect(func(): aviso(T.t("Fica no analógico ou no gatilho: não se troca.")))
+        else:
+            b.pressed.connect(func(): _pedir_botao(id))
+        h.add_child(b)
+        _botoes_controle[id] = b
+        grade.add_child(h)
+    var padrao := _botao_aq("", "ocre", 140.0, Aq.CREME, 18, Vector2(200, 40))
+    _t(padrao, "Voltar ao padrão", func():
+        Teclas.restaurar_botoes()
+        _capturando_botao = ""
+        _atualizar_controles()
+        _aplicar_idioma())
+    col.add_child(padrao)
+
+func _escolher_aba_controles(aba: String) -> void:
+    _aba_controles = aba
+    _capturando = ""
+    _capturando_botao = ""
+    _atualizar_controles()
+    _atualizar_cabecalho()
+    _reencaixar()
+
+func _pedir_botao(id: String) -> void:
+    _capturando_botao = id
+    _capturando = ""
+    _atualizar_controles()
+
 func _pedir_tecla(id: String) -> void:
     _capturando = id
+    _capturando_botao = ""
     _atualizar_controles()
 
 func _atualizar_controles() -> void:
+    if _ctrl_teclado != null:
+        _ctrl_teclado.visible = _aba_controles == "teclado"
+        _ctrl_controle.visible = _aba_controles == "controle"
+        _aba_teclado.marcar(_aba_controles == "teclado")
+        _aba_controle.marcar(_aba_controles == "controle")
+    for id in _botoes_controle:
+        var bc: Button = _botoes_controle[id]
+        if Teclas.EIXOS.has(id):
+            bc.text = String(Teclas.EIXOS[id])
+        else:
+            bc.text = T.t("aperte…") if id == _capturando_botao else Teclas.nome_botao(Teclas.botao(id))
+            bc.marcar(id == _capturando_botao)
     for id in _botoes_teclas:
         var b: Button = _botoes_teclas[id]
         b.text = T.t("aperte…") if id == _capturando else Teclas.nome(Teclas.tecla(id))
@@ -1220,6 +1312,25 @@ func _atualizar_controles() -> void:
 
 ## Esperando a tecla nova: a próxima tecla apertada vai para a ação (Esc cancela; teclas fixas são recusadas).
 func _input(event: InputEvent) -> void:
+    # v0.9.13: esperando o botão novo do controle (B, Start ou Esc cancelam)
+    if _capturando_botao != "":
+        var cancelar: bool = event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE
+        if event is InputEventJoypadButton and event.pressed:
+            get_viewport().set_input_as_handled()
+            var bj: int = event.button_index
+            if bj in Teclas.BOTOES_FIXOS:
+                cancelar = true
+            else:
+                Teclas.definir_botao(_capturando_botao, bj)
+                _capturando_botao = ""
+                _atualizar_controles()
+                _aplicar_idioma()
+                return
+        if cancelar:
+            get_viewport().set_input_as_handled()
+            _capturando_botao = ""
+            _atualizar_controles()
+        return
     if _capturando == "" or not (event is InputEventKey) or not event.pressed or event.echo:
         return
     get_viewport().set_input_as_handled()

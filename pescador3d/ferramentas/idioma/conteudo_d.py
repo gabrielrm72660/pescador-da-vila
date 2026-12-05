@@ -331,4 +331,12 @@ D = {
     "Entrega: %d %s (%d/%d) · %s": en("Deliver: %d %s (%d/%d) · %s"),
     "Onde: %s": en("Where: %s"),
     "%s ou %s": en("%s or %s"),
+    "Encomenda rara: %d %s (%d/%d) · %s": en("Rare order: %d %s (%d/%d) · %s"),
+    # ================= v0.9.13: Opções > Controles com a aba do controle =================
+    "Teclado": en("Keyboard"),
+    "Controle de videogame": en("Gamepad"),
+    "Fica no analógico ou no gatilho: não se troca.": en("Stays on the stick or trigger: can't be changed."),
+    "Clique numa ação e aperte o botão novo no controle. B volta e Start abre o menu (fixos).": en("Click an action and press the new button on the gamepad. B goes back and Start opens the menu (fixed)."),
+    # ================= v0.9.13: rodapé da tela inicial com o controle de videogame =================
+    "LS / RT / LT  navegar   •   A  pescar e atracar   •   X  porão   •   View  diário   •   D-pad ↑  carta   •   Menu  menu": en("LS / RT / LT  sail   •   A  fish and dock   •   X  hold   •   View  logbook   •   D-pad ↑  chart   •   Menu  menu"),
 }

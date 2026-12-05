@@ -4,6 +4,7 @@ const Teclas = preload("res://scripts/teclas.gd")
 ## O jogo foi feito para teclado: aqui o controle vira teclas virtuais (o resto do código não muda) e, nos menus,
 ## os botões ganham foco para o direcional andar entre eles, com um contorno dourado mostrando qual está escolhido.
 ##
+## (v0.9.13: os botões abaixo são o padrão; o jogador troca em Opções > Controles > Controle de videogame.)
 ## No mar:  analógico esq. ou RT/LT = leme e motor   ·  A = pescar / atracar   ·  RB = freio
 ##          X = porão   ·  Y = caderno de peixes   ·  Select/View = diário   ·  Start = menu
 ##          direcional: cima = carta, baixo = técnica, esq. = isca, dir. = profundidade   ·  LB = lanterna
@@ -63,6 +64,7 @@ static func _preparar_acoes() -> void:
 func _tecla(k: Key, apertada: bool = true) -> void:
 	k = Teclas.atual_do_padrao(k) as Key          # v0.9.6: aperta a tecla que o jogador escolheu para a ação
 	var e := InputEventKey.new()
+	e.device = InputEvent.DEVICE_ID_EMULATION       # v0.9.13: tecla do controle (não conta como teclado de verdade)
 	e.physical_keycode = k
 	e.keycode = k
 	e.pressed = apertada
@@ -106,13 +108,17 @@ func _input(event: InputEvent) -> void:
 		if not usando_controle:
 			usando_controle = true
 			_foco_espera = 0.0
-	elif (event is InputEventMouseMotion and event.relative.length() > 3.0) or event is InputEventMouseButton:
+			Teclas.usar_controle(true)                     # v0.9.13: as dicas passam a mostrar os botões
+	elif (event is InputEventMouseMotion and event.relative.length() > 3.0) or event is InputEventMouseButton or (event is InputEventKey and event.pressed and not event.is_echo() and event.device != InputEvent.DEVICE_ID_EMULATION):
 		if usando_controle:
 			usando_controle = false
 			get_viewport().gui_release_focus()
+			Teclas.usar_controle(false)
 	if not (event is InputEventJoypadButton) or not event.pressed or jogo == null:
 		return
 	var b: int = event.button_index
+	if String(_ui().get("_capturando_botao")) != "":   # v0.9.13: Opções > Controles esperando o botão novo
+		return
 	if _cuida_sozinho():
 		return
 	if _em_menu():
@@ -120,32 +126,27 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_B, JOY_BUTTON_START: _toque(KEY_ESCAPE)
 		return
 	if _ui().mapa_aberto():
-		match b:
-			JOY_BUTTON_B, JOY_BUTTON_DPAD_UP, JOY_BUTTON_START: _toque(KEY_M)
+		if b == JOY_BUTTON_B or b == JOY_BUTTON_START or b == Teclas.botao("mapa"):
+			_toque(KEY_M)
 		return
 	if not jogo.iniciado:
 		return
 	var painel: String = _ui().hud.painel_aberto
-	match b:
-		JOY_BUTTON_A: _toque(KEY_F)
-		JOY_BUTTON_B:
-			if painel != "":
-				_toque(KEY_ESCAPE)
-		JOY_BUTTON_X: _toque(KEY_I)
-		JOY_BUTTON_Y:
-			if painel == "porao" and jogo.porao != null:
-				jogo.porao.arrumar()                         # no porão aberto, Y arruma os peixes
-			else:
-				_toque(KEY_P)
-		JOY_BUTTON_BACK: _toque(KEY_TAB)
-		JOY_BUTTON_START: _toque(KEY_ESCAPE)
-		JOY_BUTTON_DPAD_UP: _toque(KEY_M)
-		JOY_BUTTON_DPAD_DOWN: _toque(KEY_J)
-		JOY_BUTTON_DPAD_LEFT: _toque(KEY_B)
-		JOY_BUTTON_DPAD_RIGHT: _toque(KEY_N)
-		JOY_BUTTON_LEFT_SHOULDER: _toque(KEY_L)
-		JOY_BUTTON_RIGHT_STICK: _toque(KEY_V)
-		JOY_BUTTON_LEFT_STICK: _toque(KEY_C)
+	# B e Start são fixos; o resto segue o botão que o jogador escolheu para cada ação (v0.9.13)
+	if b == JOY_BUTTON_B:
+		if painel != "":
+			_toque(KEY_ESCAPE)
+		return
+	if b == JOY_BUTTON_START:
+		_toque(KEY_ESCAPE)
+		return
+	var acao: String = Teclas.acao_do_botao(b)
+	if acao == "" or acao == "frear":                  # o freio é segurado (ver _process)
+		return
+	if acao == "peixes" and painel == "porao" and jogo.porao != null:
+		jogo.porao.arrumar()                             # no porão aberto, o botão das fichas arruma os peixes
+		return
+	_toque(Teclas.padrao(acao) as Key)
 
 func _process(delta: float) -> void:
 	if jogo == null:
@@ -154,7 +155,8 @@ func _process(delta: float) -> void:
 	var ui := _ui()
 	# freio no RB, segurado
 	var no_mar: bool = jogo.iniciado and not _em_menu() and not _cuida_sozinho()
-	_segurar(KEY_SPACE, no_mar and Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_SHOULDER))
+	var b_freio: int = Teclas.botao("frear")
+	_segurar(KEY_SPACE, no_mar and b_freio >= 0 and Input.is_joy_button_pressed(0, b_freio))
 	# câmera no analógico direito
 	if no_mar and jogo.camera_barco != null and jogo.camera_barco.is_processing():
 		var rx: float = Input.get_joy_axis(0, JOY_AXIS_RIGHT_X)

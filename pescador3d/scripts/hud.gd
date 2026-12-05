@@ -376,7 +376,7 @@ func _missao() -> void:
     # A linha de estado da pesca e longa ("PUXANDO · Equilibrada · tensao 0% · [J] tecnica"): se nao cabe, quebra em duas.
     var linhas: Array = _quebrar_para_caber(estado_pesca, 17, largura_util) if estado_pesca != "" else []
     var extra := 18.0 if linhas.size() > 1 else 0.0
-    var linhas_local: Array = _quebrar_para_caber(missao_local, 17, largura_util - 24.0) if missao_local != "" and not missao_feita else []
+    var linhas_local: Array = _quebrar_para_caber(missao_local, 17, largura_util - 24.0) if missao_local != "" else []
     var desce := 21.0 * linhas_local.size()
     _pincelada(Rect2(x, 30, 326, 50), 31)
     _pincelada(Rect2(x, 86, 326, 62 + extra + desce), 32)

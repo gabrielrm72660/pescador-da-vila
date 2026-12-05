@@ -322,4 +322,10 @@ ES = [
     "Entrega: %d %s (%d/%d) · %s",
     "Dónde: %s",
     "%s o %s",
+    "Encargo raro: %d %s (%d/%d) · %s",
+    "Teclado",
+    "Mando",
+    "Va en el stick o en el gatillo: no se cambia.",
+    "Haz clic en una acción y pulsa el botón nuevo en el mando. B vuelve y Start abre el menú (fijos).",
+    "LS / RT / LT  navegar   •   A  pescar y atracar   •   X  bodega   •   View  diario   •   D-pad ↑  carta   •   Menu  menú",
 ]

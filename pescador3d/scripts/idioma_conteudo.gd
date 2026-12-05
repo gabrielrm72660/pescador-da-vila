@@ -772,4 +772,10 @@ const TABELA := {
 	"Entrega: %d %s (%d/%d) · %s": ["Entrega: %d %s (%d/%d) · %s", "Deliver: %d %s (%d/%d) · %s", "交货：%d %s（%d/%d）· %s"],
 	"Onde: %s": ["Dónde: %s", "Where: %s", "地点：%s"],
 	"%s ou %s": ["%s o %s", "%s or %s", "%s 或 %s"],
+	"Encomenda rara: %d %s (%d/%d) · %s": ["Encargo raro: %d %s (%d/%d) · %s", "Rare order: %d %s (%d/%d) · %s", "稀有订单：%d 条 %s（%d/%d）· %s"],
+	"Teclado": ["Teclado", "Keyboard", "键盘"],
+	"Controle de videogame": ["Mando", "Gamepad", "手柄"],
+	"Fica no analógico ou no gatilho: não se troca.": ["Va en el stick o en el gatillo: no se cambia.", "Stays on the stick or trigger: can't be changed.", "在摇杆或扳机上：不能更改。"],
+	"Clique numa ação e aperte o botão novo no controle. B volta e Start abre o menu (fixos).": ["Haz clic en una acción y pulsa el botón nuevo en el mando. B vuelve y Start abre el menú (fijos).", "Click an action and press the new button on the gamepad. B goes back and Start opens the menu (fixed).", "点一个动作，再在手柄上按新的按钮。B 返回，Start 打开菜单（固定）。"],
+	"LS / RT / LT  navegar   •   A  pescar e atracar   •   X  porão   •   View  diário   •   D-pad ↑  carta   •   Menu  menu": ["LS / RT / LT  navegar   •   A  pescar y atracar   •   X  bodega   •   View  diario   •   D-pad ↑  carta   •   Menu  menú", "LS / RT / LT  sail   •   A  fish and dock   •   X  hold   •   View  logbook   •   D-pad ↑  chart   •   Menu  menu", "LS / RT / LT  航行   •   A  捕鱼/靠岸   •   X  货舱   •   View  日志   •   D-pad ↑  海图   •   Menu  菜单"],
 }

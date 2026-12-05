@@ -50,6 +50,7 @@ static func _carregar() -> void:
 	_atual.clear()
 	for a in ACOES:
 		_atual[a[0]] = int(a[2])
+	_botoes = BOTOES_PADRAO.duplicate()
 	if not FileAccess.file_exists(ARQUIVO):
 		return
 	var d = JSON.parse_string(FileAccess.get_file_as_string(ARQUIVO))
@@ -62,13 +63,19 @@ static func _carregar() -> void:
 				_atual[String(id)] = int(t[id])
 	sensibilidade = clampf(float(d.get("sensibilidade", 1.0)), 0.3, 3.0)
 	inverter_y = bool(d.get("inverter_y", false))
+	var bt = d.get("botoes", {})
+	if typeof(bt) == TYPE_DICTIONARY:
+		for id in bt:
+			var v: int = int(bt[id])
+			if _botoes.has(String(id)) and v not in BOTOES_FIXOS:
+				_botoes[String(id)] = v
 
 static func salvar() -> void:
 	_carregar()
 	var f := FileAccess.open(ARQUIVO, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"teclas": _atual, "sensibilidade": sensibilidade, "inverter_y": inverter_y}, "  "))
+	f.store_string(JSON.stringify({"teclas": _atual, "botoes": _botoes, "sensibilidade": sensibilidade, "inverter_y": inverter_y}, "  "))
 
 ## A tecla que o jogador escolheu para a ação.
 static func tecla(id: String) -> int:
@@ -134,6 +141,76 @@ static func nome(k: int) -> String:
 ## trocou alguma, ajustar() troca a letra no texto já traduzido (idioma.gd chama em todo T.t). Sem troca, nada muda.
 static var _trocas: Array = []          # [padrão (texto), atual (texto)] das ações trocadas
 static var _trocas_ok: bool = false
+
+## v0.9.13: controle de videogame.
+## - Com o controle em uso (scripts/controle.gd avisa), as dicas mostram os botões no lugar das teclas.
+## - Opções > Controles > Controle de videogame: o jogador escolhe o botão de cada ação (como as teclas).
+## Analógicos e gatilhos (leme, motor, girar a câmera) são fixos; B (voltar/fechar) e Start (menu) também.
+## Nomes no padrão Xbox (o mapeamento padrão do Godot); -1 = sem botão.
+const BOTOES_PADRAO := {"frear": JOY_BUTTON_RIGHT_SHOULDER, "pescar": JOY_BUTTON_A, "atracar": -1,
+		"isca": JOY_BUTTON_DPAD_LEFT, "profundidade": JOY_BUTTON_DPAD_RIGHT, "tecnica": JOY_BUTTON_DPAD_DOWN,
+		"porao": JOY_BUTTON_X, "livro": JOY_BUTTON_BACK, "peixes": JOY_BUTTON_Y, "mapa": JOY_BUTTON_DPAD_UP,
+		"luz": JOY_BUTTON_LEFT_SHOULDER, "buzina": -1, "camera": JOY_BUTTON_LEFT_STICK, "camera_centro": JOY_BUTTON_RIGHT_STICK}
+## ações nos analógicos e gatilhos: não se trocam
+const EIXOS := {"acelerar": "RT", "re": "LT", "esquerda": "LS ←", "direita": "LS →", "camera_esq": "RS ←", "camera_dir": "RS →"}
+const BOTOES_FIXOS := [JOY_BUTTON_B, JOY_BUTTON_START]
+const NOMES_BOTAO := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
+		JOY_BUTTON_BACK: "View", JOY_BUTTON_GUIDE: "Guide", JOY_BUTTON_START: "Menu",
+		JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3", JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
+		JOY_BUTTON_DPAD_UP: "D-pad ↑", JOY_BUTTON_DPAD_DOWN: "D-pad ↓", JOY_BUTTON_DPAD_LEFT: "D-pad ←", JOY_BUTTON_DPAD_RIGHT: "D-pad →",
+		JOY_BUTTON_MISC1: "Share", JOY_BUTTON_PADDLE1: "P1", JOY_BUTTON_PADDLE2: "P2", JOY_BUTTON_PADDLE3: "P3", JOY_BUTTON_PADDLE4: "P4"}
+static var _botoes: Dictionary = {}       # id -> botão do controle escolhido
+static var controle: bool = false
+
+static func nome_botao(b: int) -> String:
+	return "—" if b < 0 else String(NOMES_BOTAO.get(b, "#%d" % b))
+
+## O botão que o jogador escolheu para a ação (-1 = nenhum).
+static func botao(id: String) -> int:
+	_carregar()
+	return int(_botoes.get(id, -1))
+
+## A ação ligada a um botão ("" = nenhuma).
+static func acao_do_botao(b: int) -> String:
+	_carregar()
+	for id in _botoes:
+		if int(_botoes[id]) == b:
+			return String(id)
+	return ""
+
+## Troca o botão de uma ação; se outra ação usava esse botão, as duas trocam entre si. Falso se o botão é fixo.
+static func definir_botao(id: String, b: int) -> bool:
+	_carregar()
+	if b in BOTOES_FIXOS or b < 0 or not _botoes.has(id):
+		return false
+	var antigo: int = int(_botoes[id])
+	for outro in _botoes:
+		if outro != id and int(_botoes[outro]) == b:
+			_botoes[outro] = antigo
+	_botoes[id] = b
+	salvar()
+	_trocas_ok = false
+	return true
+
+static func restaurar_botoes() -> void:
+	_carregar()
+	_botoes = BOTOES_PADRAO.duplicate()
+	salvar()
+	_trocas_ok = false
+
+static func usar_controle(sim: bool) -> void:
+	if controle != sim:
+		controle = sim
+		_trocas_ok = false
+
+## O nome que a dica mostra para a ação: a tecla escolhida ou, com o controle em uso, o botão.
+static func rotulo(id: String) -> String:
+	if controle:
+		if EIXOS.has(id):
+			return String(EIXOS[id])
+		if botao(id) >= 0:
+			return nome_botao(botao(id))
+	return nome(tecla(id))
 const _ROTULO_PADRAO := {KEY_SPACE: "ESPAÇO", KEY_TAB: "TAB"}
 const _LINHA_INICIO := ["F", "B", "N", "J"]      # "- F lança a linha", "F: atracar": só estas, para não pegar "- A linha"
 
@@ -145,7 +222,9 @@ static func _montar_trocas() -> void:
 	_trocas.clear()
 	for a in ACOES:
 		var atual: int = int(_atual[a[0]])
-		if atual != int(a[2]):
+		if controle and (EIXOS.has(a[0]) or botao(a[0]) >= 0):
+			_trocas.append([_rotulo_padrao(int(a[2])), rotulo(a[0])])
+		elif atual != int(a[2]):
 			_trocas.append([_rotulo_padrao(int(a[2])), nome(atual)])
 	_trocas_ok = true
 
@@ -171,7 +250,9 @@ static func _ajustar_sem_cache(texto: String) -> String:
 	for t in _trocas:
 		mapa[String(t[0]).to_upper()] = String(t[1])
 	# W A S D juntos (menu inicial)
-	if saida.contains("W A S D"):
+	if controle and saida.contains("W A S D"):
+		saida = saida.replace("W A S D", "LS RT LT")
+	elif saida.contains("W A S D"):
 		saida = saida.replace("W A S D", "%s %s %s %s" % [mapa.get("W", "W"), mapa.get("A", "A"), mapa.get("S", "S"), mapa.get("D", "D")])
 	var re := RegEx.new()
 	# [F]  (L)  [TAB]
