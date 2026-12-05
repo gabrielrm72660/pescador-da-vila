@@ -768,4 +768,8 @@ const TABELA := {
 	"Você chegou ao destino marcado na carta.": ["Llegaste al destino marcado en la carta.", "You reached the destination marked on the chart.", "你到达了海图上标记的目的地。"],
 	"Manual": ["Manual", "Manual", "手册"],
 	"Diário": ["Diario", "Journal", "日记"],
+	"Entregar a %s · %s": ["Entregar a %s · %s", "Deliver to %s · %s", "交给%s · %s"],
+	"Entrega: %d %s (%d/%d) · %s": ["Entrega: %d %s (%d/%d) · %s", "Deliver: %d %s (%d/%d) · %s", "交货：%d %s（%d/%d）· %s"],
+	"Onde: %s": ["Dónde: %s", "Where: %s", "地点：%s"],
+	"%s ou %s": ["%s o %s", "%s or %s", "%s 或 %s"],
 }

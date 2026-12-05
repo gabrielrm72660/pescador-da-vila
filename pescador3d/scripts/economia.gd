@@ -39,6 +39,14 @@ const CONTRATOS_RAROS := [
     {"especie": "Dourado", "quantidade": 3, "premio": 400, "rara": true},
 ]
 
+## v0.9.12: a encomenda que vale num cais, sem mexer em ilha_atual (o HUD mostra onde entregar).
+func contrato_em(nome_ilha: String) -> Dictionary:
+    var antes: String = ilha_atual
+    ilha_atual = nome_ilha
+    var c: Dictionary = atual()
+    ilha_atual = antes
+    return c
+
 func atual() -> Dictionary:
     var local: Array = CONTRATOS_LOCAIS.get(ilha_atual, [])
     if not local.is_empty():

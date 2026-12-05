@@ -34,6 +34,7 @@ var distancia := 0.0
 var missao_titulo := "Primeira Missão"
 var missao_texto := "Pescaria inaugural (0/3)"
 var missao_feita := false
+var missao_local := ""          # v0.9.12: onde entregar (linha com alfinete logo abaixo da missão; vazio = não mostra)
 var estado_pesca := ""
 var pesca_ativa := false        # linha na água ou peixe fisgado: o anzol acende
 var aviso_texto := ""
@@ -375,8 +376,10 @@ func _missao() -> void:
     # A linha de estado da pesca e longa ("PUXANDO · Equilibrada · tensao 0% · [J] tecnica"): se nao cabe, quebra em duas.
     var linhas: Array = _quebrar_para_caber(estado_pesca, 17, largura_util) if estado_pesca != "" else []
     var extra := 18.0 if linhas.size() > 1 else 0.0
+    var linhas_local: Array = _quebrar_para_caber(missao_local, 17, largura_util - 24.0) if missao_local != "" and not missao_feita else []
+    var desce := 21.0 * linhas_local.size()
     _pincelada(Rect2(x, 30, 326, 50), 31)
-    _pincelada(Rect2(x, 86, 326, 62 + extra), 32)
+    _pincelada(Rect2(x, 86, 326, 62 + extra + desce), 32)
     _icone_prancheta(Vector2(x + 30.0, 55.0), CREME)
     _texto(Vector2(x + 62.0, 66.0), missao_titulo, 30, DOURADO, HORIZONTAL_ALIGNMENT_LEFT, -1.0, true)
     var caixa := Rect2(x + 22.0, 98.0, 16.0, 16.0)
@@ -387,8 +390,19 @@ func _missao() -> void:
     while tam_texto > 12 and _fonte.get_string_size(missao_texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam_texto).x > largura_util - 28.0:
         tam_texto -= 1
     _texto(Vector2(x + 50.0, 113.0), missao_texto, tam_texto, VERDE if missao_feita else CREME)
+    for i in linhas_local.size():
+        var y := 138.0 + 21.0 * i
+        if i == 0:
+            _icone_alfinete(Vector2(x + 30.0, y - 5.0), DOURADO)
+        _texto(Vector2(x + 50.0, y), linhas_local[i], 17, DOURADO)
     for i in linhas.size():
-        _texto(Vector2(x + 22.0, 138.0 + 18.0 * i), linhas[i], 16 if linhas.size() > 1 else 17, DOURADO if pesca_ativa else Color(CREME, 0.8))
+        _texto(Vector2(x + 22.0, 138.0 + desce + 18.0 * i), linhas[i], 16 if linhas.size() > 1 else 17, DOURADO if pesca_ativa else Color(CREME, 0.8))
+
+## v0.9.12: alfinete de mapa (o local de entrega da missão).
+func _icone_alfinete(c: Vector2, cor: Color) -> void:
+    draw_circle(c + Vector2(0, -3), 6.0, cor)
+    draw_colored_polygon(PackedVector2Array([c + Vector2(-5, -1), c + Vector2(5, -1), c + Vector2(0, 9)]), cor)
+    draw_circle(c + Vector2(0, -3), 2.4, Color(0.09, 0.12, 0.19))
 
 ## Quebra um texto de uma linha em ate duas, no separador (" · " ou " — ") mais perto do meio, e reduz a fonte
 ## se ainda assim nao couber. Devolve as linhas.

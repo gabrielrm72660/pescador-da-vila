@@ -326,4 +326,9 @@ D = {
     # ================= v0.9.11: abas do livro do pescador =================
     "Manual": en("Manual"),
     "Diário": en("Journal"),
+    # ================= v0.9.12: local de entrega embaixo da missão =================
+    "Entregar a %s · %s": en("Deliver to %s · %s"),
+    "Entrega: %d %s (%d/%d) · %s": en("Deliver: %d %s (%d/%d) · %s"),
+    "Onde: %s": en("Where: %s"),
+    "%s ou %s": en("%s or %s"),
 }
