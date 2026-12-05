@@ -64,6 +64,10 @@ var helice: Node3D
 var pa_leme: Node3D
 
 func _ready() -> void:
+    # v0.9.14: o barco roda antes de todo mundo, para que o mar (espuma, esteira), o jogo e a câmera leiam, no mesmo
+    # quadro, a posição já desenhada (interpolada) e não a do passo da física — senão a espuma tremia fora do casco
+    process_priority = -100
+    process_physics_priority = -100
     var casco := find_child("Casco", true, false) as MeshInstance3D      # v0.7.8: Pesqueiro de Alto-Mar
     if casco != null:
         BarcoVisual.reformar(casco)
@@ -93,7 +97,22 @@ func definir_holofotes(forca: float) -> void:
         var lente: StandardMaterial3D = _holofotes[0].get_meta("lente")
         lente.emission_energy_multiplier = 3.0 * forca
 
+## v0.9.13: o barco anda na física (60 por segundo) e a tela desenha 90-140 quadros no PC bom: sem misturar, o
+## casco andava aos saltos e, com a câmera de lado, a imagem "tremia" (vídeo do Gabriel, 05/12). Agora, entre dois
+## passos da física, o barco é desenhado no meio do caminho (fração do Engine); a simulação continua exata.
+var _tf_antes := Transform3D()
+var _tf_sim := Transform3D()
+var _tf_mostrado := Transform3D()
+var _suave_ok := false
+
 func _process(delta: float) -> void:
+    if _suave_ok:
+        if not global_transform.is_equal_approx(_tf_mostrado):
+            # alguém de fora moveu o barco (atracar, carregar, sonda): aceita na hora, sem arrastar
+            _tf_sim = global_transform
+            _tf_antes = global_transform
+        global_transform = _tf_antes.interpolate_with(_tf_sim, clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0))
+        _tf_mostrado = global_transform
     if _radar != null:
         _radar.rotate_y(delta * 2.4)            # uma volta a cada ~2,6 s, como um radar de pesqueiro
 
@@ -175,6 +194,20 @@ func _refinar_materiais(no: Node) -> void:
         malha.set_surface_override_material(i, mat)
 
 func _physics_process(delta: float) -> void:
+    # volta ao estado simulado (o _process desenhou no meio do caminho); se alguém mudou o barco de lugar por fora
+    # (atracar, carregar, vulto da bruma), vale a posição nova, sem arrastar do lugar antigo
+    if _suave_ok:
+        if not global_transform.is_equal_approx(_tf_mostrado):
+            _tf_sim = global_transform
+            _tf_antes = global_transform
+        global_transform = _tf_sim
+    _tf_antes = global_transform
+    _fisica_passo(delta)
+    _tf_sim = global_transform
+    _tf_mostrado = global_transform
+    _suave_ok = true
+
+func _fisica_passo(delta: float) -> void:
     tempo_animacao += delta
     _recarga_batida = maxf(0.0, _recarga_batida - delta)
     if ativo:

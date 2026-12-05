@@ -24,15 +24,26 @@ func _ready() -> void:
     alvo = get_node("../Barco")
     resetar()
 
+## v0.9.13: a câmera anda em volta do barco pelo ÂNGULO (giro e rumo suavizados), à distância certa. Antes ela
+## ia em linha reta até o ponto novo: num giro rápido do mouse cortava por cima/por dentro do barco e a imagem
+## pulava entre de lado, de frente e de perto (vídeo do Gabriel, 05/12).
+var _rumo_vis: float = 0.0
+var _giro_vis: float = 0.0
+var _elev_vis: float = 1.0
+var _d_vis: float = 15.5
+var _centro_vis := Vector3.ZERO
+
+func _rumo_barco() -> float:
+    var atras: Vector3 = alvo.global_transform.basis.z
+    return atan2(atras.x, atras.z)
+
 func _posicao_desejada() -> Vector3:
     var d := distancia
     var h := altura
     if aproximada:
         d *= 0.63
         h *= 0.74
-    var atras: Vector3 = alvo.global_transform.basis.z
-    atras.y = 0.0
-    atras = atras.normalized().rotated(Vector3.UP, giro)
+    var atras := Vector3(sin(_rumo_barco() + giro), 0.0, cos(_rumo_barco() + giro))
     return alvo.global_position + atras * d + Vector3.UP * h * elevacao
 
 func _process(delta: float) -> void:
@@ -45,8 +56,18 @@ func _process(delta: float) -> void:
     giro = wrapf(giro, -PI, PI)
     _mexeu = maxf(0.0, _mexeu - delta)
     var fator := 1.0 - exp(-(9.0 if (_arrastando or _mexeu > 0.0) else 3.3) * delta)      # mexendo o mouse, a câmera responde na hora
-    global_position = global_position.lerp(_posicao_desejada(), fator)
-    look_at(alvo.global_position + Vector3(0.0, 1.35, 0.0), Vector3.UP)
+    var d := distancia * (0.63 if aproximada else 1.0)
+    var h := altura * (0.74 if aproximada else 1.0)
+    _giro_vis = lerp_angle(_giro_vis, giro, fator)
+    _rumo_vis = lerp_angle(_rumo_vis, _rumo_barco(), 1.0 - exp(-3.3 * delta))       # o barco vira: a câmera vem atrás
+    _elev_vis = lerpf(_elev_vis, elevacao, fator)
+    _d_vis = lerpf(_d_vis, d, 1.0 - exp(-6.0 * delta))
+    if _centro_vis.distance_to(alvo.global_position) > 40.0:
+        _encaixar()                                # o barco pulou de lugar (atracou, carregou): sem voo de câmera
+    _centro_vis = _centro_vis.lerp(alvo.global_position, 1.0 - exp(-12.0 * delta))
+    var ang: float = _rumo_vis + _giro_vis
+    global_position = _centro_vis + Vector3(sin(ang), 0.0, cos(ang)) * _d_vis + Vector3.UP * h * _elev_vis
+    look_at(_centro_vis + Vector3(0.0, 1.35, 0.0), Vector3.UP)
 
 func _input(event: InputEvent) -> void:
     if event is InputEventMouseButton:
@@ -88,6 +109,15 @@ func resetar() -> void:
     giro = 0.0
     elevacao = 1.0
     _arrastando = false
+    _encaixar()
+
+## põe a câmera direto no lugar certo (sem suavizar), mantendo o giro e o zoom escolhidos
+func _encaixar() -> void:
     if alvo != null:
+        _rumo_vis = _rumo_barco()
+        _giro_vis = giro
+        _elev_vis = elevacao
+        _d_vis = distancia
+        _centro_vis = alvo.global_position
         global_position = _posicao_desejada()
         look_at(alvo.global_position + Vector3(0.0, 1.35, 0.0), Vector3.UP)

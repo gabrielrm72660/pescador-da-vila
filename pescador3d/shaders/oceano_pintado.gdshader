@@ -84,6 +84,7 @@ uniform vec4 rastro[64];                        // x, z, idade (s), forca (0 = v
 const float VIDA_RASTRO = 14.0;
 
 varying vec2 coordenada_mundo;
+varying vec2 coordenada_deslocada;   // v0.9.13: onde a água é desenhada (com o vaivém lateral das ondas)
 varying float altura_crista;
 varying float compressao;      // v0.9.0: 1 = água parada; perto de 0 = crista apertada (quase quebrando)
 
@@ -221,6 +222,7 @@ void vertex() {
     float A = altura_ondas * fator_costeiro(p);
     vec3 g = gerstner(p, fase_ondas, A);
     coordenada_mundo = p;
+    coordenada_deslocada = p + g.xy;
     altura_crista = h;
     compressao = g.z;
     VERTEX.y += h * A;
@@ -339,7 +341,10 @@ void fragment() {
     float pedido = smoothstep(0.63, 1.08, crista_fina) * quantidade_espuma
                  * (0.20 + agitacao_mar * 0.42) * (0.60 + declive * 0.30);
 
-    vec2 q = p - barco_pos;                                                            // em volta do casco
+    // v0.9.13: espuma do casco e da esteira na posição em que a água aparece (o vaivém lateral das ondas desloca a
+    // superfície até ~1-2 m; medida no ponto antes do vaivém, a espuma "saía" de perto do casco)
+    vec2 pd = coordenada_deslocada;
+    vec2 q = pd - barco_pos;                                                           // em volta do casco
     vec2 lado = vec2(-barco_frente.y, barco_frente.x);
     float ao_longo = dot(q, barco_frente);
     float de_lado = dot(q, lado);
@@ -373,7 +378,7 @@ void fragment() {
         vec2 atual = r.xy + vento * r.z * (0.025 + 0.125 * agitacao_mar);
         float raio = 1.3 + r.z * (0.35 + 0.12 * agitacao_mar);
         // Próximo da popa: espuma esticada no sentido da marcha. Depois: difunde e dissolve.
-        vec2 delta_rastro = p - atual;
+        vec2 delta_rastro = pd - atual;
         float idade = clamp(r.z / VIDA_RASTRO, 0.0, 1.0);
         float longitudinal = dot(delta_rastro, barco_frente) / (raio * mix(1.4, 1.0, idade));
         float transversal = dot(delta_rastro, lado) / (raio * mix(0.72, 1.0, idade));
@@ -386,10 +391,12 @@ void fragment() {
         if (r.w > 0.40) {
             float andou = r.z * (0.8 + 9.0 * (r.w - 0.25));            // m que o barco andou desde que soltou o ponto
             float raio_k = andou / 3.0;
-            float dist_k = length(p - r.xy);
-            vec2 dir_k = (p - r.xy) / max(dist_k, 0.001);
-            float anel = 1.0 - smoothstep(0.0, 0.55 + 0.06 * raio_k, abs(dist_k - raio_k));
-            float no_v = smoothstep(0.80, 0.96, abs(dot(dir_k, lado))) * smoothstep(0.05, 0.30, dot(dir_k, barco_frente));
+            float dist_k = length(pd - r.xy);
+            vec2 dir_k = (pd - r.xy) / max(dist_k, 0.001);
+            // v0.9.13: arco mais largo em cada anel, para os anéis vizinhos se emendarem num braço contínuo (antes o V
+            // saía tracejado, em fileiras de traços brancos dos dois lados da esteira)
+            float anel = 1.0 - smoothstep(0.0, 0.75 + 0.07 * raio_k, abs(dist_k - raio_k));
+            float no_v = smoothstep(0.55, 0.88, abs(dot(dir_k, lado))) * smoothstep(-0.10, 0.30, dot(dir_k, barco_frente));
             kelvin = max(kelvin, anel * no_v * vida * (r.w - 0.40) * 1.25);
         }
     }
