@@ -7,6 +7,7 @@ const ARQUIVO := "user://pescador_graficos.json"
 const Bancada = preload("res://scripts/bancada_gpu.gd")
 const T = preload("res://scripts/idioma.gd")
 const Cinema = preload("res://scripts/cinema.gd")
+const MesaSom = preload("res://scripts/mesa_som.gd")
 static var modo_editor: bool = false     # Modo Construtor aberto: nada de vegetação desbastada (quem edita precisa ver tudo)
 const NOMES := ["Baixa", "Média", "Alta", "Ultra"]
 const QUALIDADE_MAX := 3
@@ -31,6 +32,7 @@ var _vsync_opcao: CheckButton
 var sobrepor: Dictionary = {}
 var _bancada: Node
 var cinema: Node                  # painel Cinema (F11): visual cinematográfico por cima da qualidade
+var mesa: Node                    # Mesa de som (F8): mixagem ajustada de ouvido (v0.9.15)
 var _soma_quadro: float = 0.0
 var _n_quadros: int = 0
 var _painel: Control
@@ -68,6 +70,10 @@ func _ready() -> void:
     cinema.name = "Cinema"
     add_child(cinema)
     cinema.preparar(self)
+    mesa = MesaSom.new()
+    mesa.name = "MesaSom"
+    add_child(mesa)
+    mesa.preparar(self)
     _medir(mostrar_fps)
 
 func configurar(ilhas: Array, sol: DirectionalLight3D, oceano: MeshInstance3D, ambiente: WorldEnvironment) -> void:
@@ -77,6 +83,7 @@ func configurar(ilhas: Array, sol: DirectionalLight3D, oceano: MeshInstance3D, a
     _ambiente = ambiente
     _camera = get_node_or_null("../Camera") as Camera3D
     cinema.configurar(get_parent(), ambiente, sol, _camera)
+    mesa.configurar(get_node_or_null("../Som"))
     aplicar()
 
 func esta_aberto() -> bool:
@@ -237,6 +244,13 @@ func _construir() -> void:
         alternar()
         cinema.alternar())
     coluna.add_child(cinema_botao)
+    var mesa_botao := Button.new()
+    mesa_botao.text = "MESA DE SOM (mixagem de ouvido) [F8]"
+    mesa_botao.tooltip_text = "Ajusta ao vivo o volume do mar, do motor, do vento, da chuva, dos efeitos e da trilha, com medidor de pico por canal."
+    mesa_botao.pressed.connect(func():
+        alternar()
+        mesa.alternar())
+    coluna.add_child(mesa_botao)
     var teste := Button.new()
     teste.text = "TESTE DE DESEMPENHO DA GPU (≈2 min) [F2]"
     teste.tooltip_text = "Mede em ms quanto cada recurso gráfico custa na sua placa. Esc cancela; ao fim mostra uma tabela."

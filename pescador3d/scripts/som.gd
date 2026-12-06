@@ -4,12 +4,15 @@ extends Node
 ## guardados em user://pescador.cfg. Os arquivos ficam em assets/sons/; se algum faltar, o jogo segue.
 ## v0.5.10: mar, ondas (3 variações), água no casco, motor diesel, alerta (sino de bordo) e chuva refeitos
 ## por síntese (ferramentas/sons/gerar_*.py). O mar.ogg já tem as ondas passando, então o "respiro" do código ficou leve.
+## v0.9.15: a mixagem (todos os dB, tons e esperas de baixo) saiu do código e virou o dicionário "mix", ajustável ao vivo
+## na Mesa de som (F8, scripts/mesa_som.gd) e guardado em user://pescador_mesa.json. Sem o arquivo, valem os padrões daqui.
 
 signal volumes_mudaram
 
 const PASTA := "res://assets/sons/"
 const ARQUIVO_CONFIG := "user://pescador.cfg"
 const ARQUIVO_ANTIGO := "user://mar_aberto.cfg"      # de quando o jogo se chamava Mar Aberto
+const ARQUIVO_MESA := "user://pescador_mesa.json"    # v0.9.15: mixagem ajustada na Mesa de som (F8)
 const GRUPOS := ["geral", "musica", "mar", "vento", "chuva", "barco", "efeitos"]
 const NOME_GRUPO := {"geral": "Geral", "musica": "Música", "mar": "Mar e ondas", "vento": "Vento", "chuva": "Chuva e trovões", "barco": "Motor e casco", "efeitos": "Efeitos"}
 const CANAL := {"geral": "Master", "musica": "Musica", "mar": "Mar", "vento": "Vento", "chuva": "Chuva", "barco": "Barco", "efeitos": "Efeitos"}
@@ -18,6 +21,24 @@ var barco: Node3D
 var oceano: Node3D
 var navegando: bool = false          # falso no menu e na pausa: o motor cala
 var volumes: Dictionary = {"geral": 1.0, "musica": 0.7, "mar": 0.7, "vento": 0.35, "chuva": 0.35, "barco": 0.8, "efeitos": 0.8}   # v0.5.12: padrões do Gabriel
+
+## ---------------------------------------------------------------------------------------------------- mixagem (v0.9.15)
+## Tudo o que a Mesa de som (F8) ajusta. Em dB, salvo onde o nome diz outra coisa; "_db" somados são acréscimos.
+## Estes padrões são a mixagem da v0.9.14: abrir a Mesa e não mexer em nada não muda som nenhum.
+const MIX_PADRAO := {
+    "mar_calmo_db": -15.0, "mar_agitado_db": -10.0, "mar_costa_db": 2.2, "mar_respiro_db": 0.5, "mar_bruma_db": -4.0,
+    "motor_lento_db": -18.0, "motor_cheio_db": -7.5, "motor_tom_lento": 0.88, "motor_tom_cheio": 1.30,
+    "agua_minima_db": -26.0, "agua_cheia_db": -10.5, "agua_mar_db": 2.0,
+    "vento_calmo_db": -39.0, "vento_agitado_db": -30.0, "vento_rajada_min": 6.0, "vento_rajada_max": 11.0,
+    "vento_pausa_min": 25.0, "vento_pausa_max": 55.0,
+    "chuva_db": -18.0,
+    "trovao_fraco_db": -22.0, "trovao_forte_db": -15.0, "trovao_pausa_min": 18.0, "trovao_pausa_max": 42.0,
+    "onda_longe_db": -34.0, "onda_perto_db": -21.0, "onda_mar_db": 2.0, "onda_pausa_min": 8.0, "onda_pausa_max": 17.0,
+    "sino_fraco_db": -33.0, "sino_forte_db": -23.0, "sino_pausa_min": 24.0, "sino_pausa_max": 52.0,
+    "musica_db": -17.0, "musica_pausa_min": 60.0, "musica_pausa_max": 150.0,
+    "bruma_corte_hz": 2500.0,
+}
+var mix: Dictionary = MIX_PADRAO.duplicate()
 var _mar: AudioStreamPlayer
 var _vento: AudioStreamPlayer
 var _agua: AudioStreamPlayer
@@ -28,8 +49,6 @@ var _proximo_trovao: float = 19.0
 var _prox_onda: float = 9.0
 # v0.5.13: trilhas de fundo (bem baixas). Uma por período do dia; toca inteira, descansa uns minutos, toca de novo.
 const MUSICAS := {"tarde": "musica_tarde", "final": "musica_final_do_dia", "noite": "musica_noite"}
-const MUSICA_DB := -17.0                    # já é baixo; o controle "Música" em Opções > Áudio ajusta por cima
-const MUSICA_PAUSA := [60.0, 150.0]         # s de silêncio entre uma vez e outra (o dia do jogo passa em ~16 min)
 var _musica: AudioStreamPlayer
 var _musica_streams: Dictionary = {}
 var _musica_atual: String = ""
@@ -57,6 +76,7 @@ func _ready() -> void:
             AudioServer.set_bus_name(AudioServer.bus_count - 1, CANAL[grupo])
             AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
     _carregar_config()
+    carregar_mix()
     barco = get_node_or_null("../Barco")
     oceano = get_node_or_null("../Oceano")
     _mar = _laco("mar", -14.0, "mar")
@@ -134,16 +154,16 @@ func _aplicar_bruma(delta: float, bruma: float) -> void:
         var ligado: bool = bruma > 0.02
         if AudioServer.is_bus_effect_enabled(f.bus, f.indice) != ligado:
             AudioServer.set_bus_effect_enabled(f.bus, f.indice, ligado)
-        (f.filtro as AudioEffectLowPassFilter).cutoff_hz = lerpf(20000.0, 2500.0, bruma)
+        (f.filtro as AudioEffectLowPassFilter).cutoff_hz = lerpf(20000.0, float(mix["bruma_corte_hz"]), bruma)
     if _sino == null:
         return
     if navegando and bruma > 0.45 and sino_ambiente:
         _prox_sino -= delta
         if _prox_sino <= 0.0:
-            _sino.volume_db = lerpf(-33.0, -23.0, bruma) + randf_range(-3.0, 1.0)
+            _sino.volume_db = lerpf(float(mix["sino_fraco_db"]), float(mix["sino_forte_db"]), bruma) + randf_range(-3.0, 1.0)
             _sino.pitch_scale = randf_range(0.92, 1.07)
             _sino.play()
-            _prox_sino = randf_range(24.0, 52.0)
+            _prox_sino = randf_range(float(mix["sino_pausa_min"]), float(mix["sino_pausa_max"]))
     else:
         _prox_sino = maxf(_prox_sino, 10.0)
 
@@ -208,7 +228,7 @@ func _tocar_musica(delta: float, clima: Node, chuva_forca: float) -> void:
         # a trilha toca até o fim mesmo se o período virar (termina no próprio fade); só o temporal a tira antes
         if temporal and not _musica_saindo:
             _musica_saindo = true
-        var alvo: float = -60.0 if _musica_saindo else MUSICA_DB
+        var alvo: float = -60.0 if _musica_saindo else float(mix["musica_db"])
         var veloc: float = 0.18 if _musica_saindo else 0.12             # entra e sai devagar (~8 s)
         _musica.volume_db = lerpf(_musica.volume_db, alvo, 1.0 - exp(-veloc * 6.0 * delta))
         if _musica_saindo and _musica.volume_db < -45.0:
@@ -219,7 +239,7 @@ func _tocar_musica(delta: float, clima: Node, chuva_forca: float) -> void:
         return
     if _musica_atual != "" and not _musica_saindo and _musica_espera <= 0.0:
         # acabou de terminar sozinha (o arquivo tem o próprio fade): descansa antes de tocar de novo
-        _musica_espera = randf_range(MUSICA_PAUSA[0], MUSICA_PAUSA[1])
+        _musica_espera = randf_range(float(mix["musica_pausa_min"]), float(mix["musica_pausa_max"]))
         _musica_atual = ""
         return
     _musica_espera -= delta
@@ -300,16 +320,18 @@ func _process(delta: float) -> void:
     if _mar != null:
         # O respiro das ondas e lento; pertinho da praia o ambiente cresce um pouco.
         var ciclo: float = 0.68 * sin(_tempo_ambiente * 0.21) + 0.32 * sin(_tempo_ambiente * 0.37 + 1.2)
-        var alvo_mar: float = lerpf(-15.0, -10.0, mar_agitado) + 2.2 * proximidade_costa + 0.5 * ciclo - 4.0 * bruma_som
+        var alvo_mar: float = lerpf(float(mix["mar_calmo_db"]), float(mix["mar_agitado_db"]), mar_agitado) \
+                + float(mix["mar_costa_db"]) * proximidade_costa + float(mix["mar_respiro_db"]) * ciclo \
+                + float(mix["mar_bruma_db"]) * bruma_som
         _mar.volume_db = lerpf(_mar.volume_db, alvo_mar, suave)
     if _motor != null:                                       # marcha lenta baixinha, acelera com o barco
         var com_diesel: bool = barco == null or barco.combustivel > 0.0        # sem combustível o motor cala
-        var alvo_motor: float = lerpf(-18.0, -7.5, fracao) if (navegando and com_diesel) else -60.0
+        var alvo_motor: float = lerpf(float(mix["motor_lento_db"]), float(mix["motor_cheio_db"]), fracao) if (navegando and com_diesel) else -60.0
         _motor.volume_db = lerpf(_motor.volume_db, alvo_motor, suave)
-        _motor.pitch_scale = lerpf(_motor.pitch_scale, 0.88 + 0.42 * fracao, suave)
+        _motor.pitch_scale = lerpf(_motor.pitch_scale, lerpf(float(mix["motor_tom_lento"]), float(mix["motor_tom_cheio"]), fracao), suave)
     if _agua != null:                                        # água correndo pelo casco
-        var alvo_agua: float = lerpf(-26.0, -10.5, sqrt(fracao)) if fracao > 0.03 else -60.0
-        alvo_agua += 2.0 * mar_agitado if fracao > 0.03 else 0.0
+        var alvo_agua: float = lerpf(float(mix["agua_minima_db"]), float(mix["agua_cheia_db"]), sqrt(fracao)) if fracao > 0.03 else -60.0
+        alvo_agua += float(mix["agua_mar_db"]) * mar_agitado if fracao > 0.03 else 0.0
         _agua.volume_db = lerpf(_agua.volume_db, alvo_agua, suave)
         _agua.pitch_scale = lerpf(_agua.pitch_scale, 0.96 + 0.07 * fracao, suave)
     if _vento != null:
@@ -324,13 +346,13 @@ func _process(delta: float) -> void:
             alvo_vento = lerpf(-60.0, _pico_rajada_db + 1.5 * fracao, envelope)
             if _tempo_rajada >= _duracao_rajada:
                 _duracao_rajada = 0.0
-                _proxima_rajada = randf_range(25.0, 55.0) * lerpf(1.0, 0.72, mar_agitado)
+                _proxima_rajada = randf_range(float(mix["vento_pausa_min"]), float(mix["vento_pausa_max"])) * lerpf(1.0, 0.72, mar_agitado)
         else:
             _proxima_rajada -= delta
             if _proxima_rajada <= 0.0:
                 _tempo_rajada = 0.0
-                _duracao_rajada = randf_range(6.0, 11.0)
-                _pico_rajada_db = lerpf(-39.0, -30.0, mar_agitado) + randf_range(-2.0, 1.0)
+                _duracao_rajada = randf_range(float(mix["vento_rajada_min"]), float(mix["vento_rajada_max"]))
+                _pico_rajada_db = lerpf(float(mix["vento_calmo_db"]), float(mix["vento_agitado_db"]), mar_agitado) + randf_range(-2.0, 1.0)
         _vento.volume_db = lerpf(_vento.volume_db, alvo_vento, 1.0 - exp(-5.0 * delta))
 
     # Chuva e tempestade recebem trilhas separadas para não usar vento como chuva.
@@ -344,13 +366,13 @@ func _process(delta: float) -> void:
     if oceano != null:
         chuva_forca = maxf(chuva_forca, float(oceano.tempestade_nivel))
     if _chuva != null:
-        var volume_chuva: float = lerpf(-60.0, -18.0, pow(chuva_forca, 1.3))
+        var volume_chuva: float = lerpf(-60.0, float(mix["chuva_db"]), pow(chuva_forca, 1.3))
         _chuva.volume_db = lerpf(_chuva.volume_db, volume_chuva, 1.0 - exp(-1.3 * delta))
     if chuva_forca > 0.75:
         _proximo_trovao -= delta
         if _proximo_trovao <= 0.0:
-            tocar("trovao", randf_range(-22.0, -15.0), randf_range(0.82, 1.03))
-            _proximo_trovao = randf_range(18.0, 42.0)
+            tocar("trovao", randf_range(float(mix["trovao_fraco_db"]), float(mix["trovao_forte_db"])), randf_range(0.82, 1.03))
+            _proximo_trovao = randf_range(float(mix["trovao_pausa_min"]), float(mix["trovao_pausa_max"]))
     else:
         _proximo_trovao = maxf(_proximo_trovao, 10.0)
 
@@ -359,10 +381,41 @@ func _process(delta: float) -> void:
     _prox_onda -= delta
     if _prox_onda <= 0.0:
         # Rebentacao tem sentido junto da costa; alto-mar tem ondas largas, sem estalos constantes.
-        _prox_onda = randf_range(8.0, 17.0) * lerpf(1.0, 0.70, mar_agitado)
+        _prox_onda = randf_range(float(mix["onda_pausa_min"]), float(mix["onda_pausa_max"])) * lerpf(1.0, 0.70, mar_agitado)
         if proximidade_costa > 0.13:
-            var volume_onda: float = lerpf(-34.0, -21.0, proximidade_costa) + 2.0 * mar_agitado
+            var volume_onda: float = lerpf(float(mix["onda_longe_db"]), float(mix["onda_perto_db"]), proximidade_costa) + float(mix["onda_mar_db"]) * mar_agitado
             var qual: String = ["onda", "onda_2", "onda_3"][randi() % 3]
             if not _avulsos.has(qual):
                 qual = "onda"
             tocar(qual, volume_onda + randf_range(-2.0, 1.0), randf_range(0.90, 1.04))
+
+# ------------------------------------------------------------------ mixagem (Mesa de som, F8)
+
+## Lê a mixagem guardada pela Mesa de som. Chave desconhecida ou valor estranho é ignorado.
+func carregar_mix() -> void:
+    if not FileAccess.file_exists(ARQUIVO_MESA):
+        return
+    var dados = JSON.parse_string(FileAccess.get_file_as_string(ARQUIVO_MESA))
+    if typeof(dados) != TYPE_DICTIONARY or typeof(dados.get("mixagem")) != TYPE_DICTIONARY:
+        return
+    for chave in MIX_PADRAO:
+        var v = dados["mixagem"].get(chave)
+        if typeof(v) in [TYPE_FLOAT, TYPE_INT]:
+            mix[chave] = float(v)
+
+## Guarda a mixagem atual (a Mesa chama ao fechar e no botão Salvar).
+func salvar_mix() -> void:
+    var arq := FileAccess.open(ARQUIVO_MESA, FileAccess.WRITE)
+    if arq != null:
+        arq.store_string(JSON.stringify({"versao": 1, "mixagem": mix}, "  "))
+
+## Volta à mixagem da versão (o painel some com o arquivo depois).
+func mix_padrao() -> void:
+    mix = MIX_PADRAO.duplicate()
+
+## Quanto cada canal está mandando agora, em dB de pico (para os medidores da Mesa).
+func pico_db(grupo: String) -> float:
+    var i: int = AudioServer.get_bus_index(CANAL.get(grupo, "Master"))
+    if i < 0:
+        return -80.0
+    return maxf(AudioServer.get_bus_peak_volume_left_db(i, 0), AudioServer.get_bus_peak_volume_right_db(i, 0))
