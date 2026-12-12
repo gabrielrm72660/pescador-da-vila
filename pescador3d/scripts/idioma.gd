@@ -217,4 +217,7 @@ const TABELA := {
     "%d peixes · %s kg": ["%d peces · %s kg", "%d fish · %s kg"],
     "Qualidade e desempenho.": ["Calidad y rendimiento.", "Quality and performance."],
     "Quadros baixos (%d FPS): qualidade ajustada para %s. Mude em Opções > Gráficos.": ["Pocos cuadros (%d FPS): calidad ajustada a %s. Cámbiala en Opciones > Gráficos.", "Low frame rate (%d FPS): quality set to %s. Change it in Options > Graphics."],
+    # v0.9.17: privacidade nos créditos (a Store pede política de privacidade para jogo Win32 empacotado)
+    "Privacidade": ["Privacidad", "Privacy"],
+    "O Bruma não coleta, não envia e não compartilha dados pessoais. Tudo fica neste computador.": ["Bruma no recopila, no envía ni comparte datos personales. Todo se queda en este equipo.", "Bruma doesn't collect, send or share any personal data. Everything stays on this computer."],
 }

@@ -57,10 +57,16 @@ def ferramenta(nome: str) -> Path:
     return achados[-1]
 
 
+def _texto(dados: bytes) -> str:
+    if dados.count(b"\x00") > len(dados) // 4:            # o makepri escreve em UTF-16
+        return dados.decode("utf-16-le", errors="replace")
+    return dados.decode("utf-8", errors="replace")
+
+
 def rodar(cmd: list, rotulo: str, falhar: bool = True) -> bool:
     print("> " + " ".join(str(c) for c in cmd))
-    r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, errors="replace")
-    saida = (r.stdout + r.stderr).strip()
+    r = subprocess.run([str(c) for c in cmd], capture_output=True)
+    saida = (_texto(r.stdout) + _texto(r.stderr)).replace("\ufeff", "").strip()
     if saida:
         print("\n".join("    " + l for l in saida.splitlines()[-25:]))
     if r.returncode != 0:
@@ -91,7 +97,7 @@ def montar(exe: Path, registrar: bool) -> Path:
         sys.exit("Sobrou campo sem preencher no manifesto.")
     (pacote / "AppxManifest.xml").write_text(modelo, encoding="utf-8")
     shutil.copytree(LOJA / "Assets", pacote / "Assets")
-    print("Bruma %s · %s · %s%s" % (ver, ident["nome_pacote"], ident["publicador"], "  (PACOTE DE TESTE)" if teste else ""))
+    print("Bruma %s | %s | %s%s" % (ver, ident["nome_pacote"], ident["publicador"], "  (PACOTE DE TESTE)" if teste else ""))
 
     # resources.pri: diz ao Windows qual ícone usar em cada escala e tamanho. Gerado numa cópia só com o manifesto e
     # os ícones (sem o .exe de 100 MB), depois copiado para o pacote.
@@ -100,11 +106,26 @@ def montar(exe: Path, registrar: bool) -> Path:
     indice.mkdir()
     shutil.copy2(pacote / "AppxManifest.xml", indice / "AppxManifest.xml")
     shutil.copytree(LOJA / "Assets", indice / "Assets")
-    ok = rodar([makepri, "createconfig", "/cf", saida / "priconfig.xml", "/dq", "pt-BR", "/pv", "10.0.0", "/o"], "makepri createconfig", False) \
-        and rodar([makepri, "new", "/pr", indice, "/cf", saida / "priconfig.xml", "/mn", indice / "AppxManifest.xml",
-                   "/of", indice / "resources.pri", "/o"], "makepri new", False)
+    config = saida / "priconfig.xml"
+    ok = rodar([makepri, "createconfig", "/cf", config, "/dq", "pt-BR", "/pv", "10.0.0", "/o"], "makepri createconfig", False)
     if ok:
+        # Sem <packaging>, o makepri põe todas as escalas num resources.pri só (o padrão divide por escala, que é
+        # o formato de "bundle"; num .msix único só o arquivo principal entraria).
+        xml = config.read_text(encoding="utf-8-sig", errors="replace")
+        xml = re.sub(r"<packaging>.*?</packaging>", "", xml, flags=re.S)
+        config.write_text(xml, encoding="utf-8")
+        ok = rodar([makepri, "new", "/pr", indice, "/cf", config, "/mn", indice / "AppxManifest.xml",
+                    "/of", indice / "resources.pri", "/o"], "makepri new", False)
+    if ok:
+        divididos = sorted(p.name for p in indice.glob("resources.*.pri"))
+        if divididos:
+            print("    atenção: o índice saiu dividido (%s)" % ", ".join(divididos))
         shutil.copy2(indice / "resources.pri", pacote / "resources.pri")
+        if rodar([makepri, "dump", "/if", indice / "resources.pri", "/of", saida / "indice.xml", "/o"], "makepri dump", False):
+            dump = (saida / "indice.xml").read_text(encoding="utf-8-sig", errors="replace")
+            n = dump.count("<Candidate ")
+            print("Ícones no índice: %d de %d%s" % (n, len(list((LOJA / "Assets").glob("*.png"))),
+                                                    "" if n >= 25 else "  (FALTAM: confira o índice)"))
     else:
         # Sem o índice, os nomes sem qualificador precisam existir (ícone único em cada lugar).
         for base in ("Square44x44Logo", "Square150x150Logo", "StoreLogo"):

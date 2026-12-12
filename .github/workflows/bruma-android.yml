@@ -171,6 +171,8 @@ jobs:
 
       - name: Montar o MSIX
         working-directory: pescador3d
+        env:
+          PYTHONIOENCODING: utf-8
         run: python ferramentas/loja/montar_msix.py --exe build/Bruma.exe
 
       - name: Conferir instalando (modo desenvolvedor no runner)

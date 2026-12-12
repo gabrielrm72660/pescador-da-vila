@@ -133,4 +133,6 @@ const TABELA := {
 	"%d peixes · %s kg": "%d 条鱼 · %s 公斤",
 	"Qualidade e desempenho.": "画质与性能。",
 	"Quadros baixos (%d FPS): qualidade ajustada para %s. Mude em Opções > Gráficos.": "帧率过低（%d FPS）：画质已调整为%s。可在“选项 > 画面”中修改。",
+	"Privacidade": "隐私",
+	"O Bruma não coleta, não envia e não compartilha dados pessoais. Tudo fica neste computador.": "Bruma 不收集、不发送、也不分享任何个人数据。一切都只保存在这台电脑上。",
 }

@@ -77,6 +77,7 @@ const CREDITOS := [
     ["Motor", "Godot Engine 4.7 · licença MIT · godotengine.org/license"],
     ["Fontes", "Caveat Brush, Patrick Hand e Noto Sans SC · SIL Open Font License 1.1"],
     ["Inspiração", "Fernando de Noronha e os pescadores do Nordeste"],
+    ["Privacidade", "O Bruma não coleta, não envia e não compartilha dados pessoais. Tudo fica neste computador."],   # v0.9.17: pedido da Store
     ["", "Obrigado por jogar."],
 ]
 var _botoes_teclas: Dictionary = {}     # v0.9.6: id da ação -> botão da tecla (Opções > Controles)

@@ -132,4 +132,6 @@ ZH_POR_EN = {
     "%d fish · %s kg": "%d 条鱼 · %s 公斤",
     "Quality and performance.": "画质与性能。",
     "Low frame rate (%d FPS): quality set to %s. Change it in Options > Graphics.": "帧率过低（%d FPS）：画质已调整为%s。可在“选项 > 画面”中修改。",
+    "Privacy": "隐私",
+    "Bruma doesn't collect, send or share any personal data. Everything stays on this computer.": "Bruma 不收集、不发送、也不分享任何个人数据。一切都只保存在这台电脑上。",
 }
