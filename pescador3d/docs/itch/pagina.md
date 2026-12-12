@@ -76,6 +76,15 @@ En las noches de bruma, la brújula gira, el radar muestra lo que no existe y la
 - **es:** Bruma todavía no tiene firma digital, así que la primera vez Windows puede mostrar "Windows protegió su PC". Haz clic en **Más información** y luego en **Ejecutar de todas formas**.
 - **zh:** Bruma 目前还没有数字签名，第一次运行时 Windows 可能会显示“Windows 已保护你的电脑”。请点击**更多信息**，然后点击**仍要运行**。
 
+## Se o Windows bloquear de vez (colar logo abaixo do aviso acima)
+O Windows 11 com o "Controle Inteligente de Aplicativos" ligado bloqueia programas sem assinatura sem dar opção.
+Para esses jogadores, o caminho é a Microsoft Store (lá a Microsoft assina o jogo). Trocar [LINK DA STORE] pelo
+endereço da página quando ela estiver no ar.
+- **pt:** Apareceu "O Controle Inteligente de Aplicativos bloqueou um aplicativo"? Instale o Bruma pela Microsoft Store: [LINK DA STORE]
+- **en:** Seeing "Smart App Control blocked an app"? Get Bruma from the Microsoft Store instead: [LINK DA STORE]
+- **es:** ¿Aparece "El Control inteligente de aplicaciones bloqueó una aplicación"? Instala Bruma desde Microsoft Store: [LINK DA STORE]
+- **zh:** 如果看到“智能应用控制已阻止某个应用”，请从 Microsoft Store 安装 Bruma：[LINK DA STORE]
+
 ## Etiquetas sugeridas
 fishing, boat, sailing, mystery, atmospheric, exploration, singleplayer, brazil, hand-drawn
 
