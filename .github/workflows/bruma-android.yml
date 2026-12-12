@@ -146,3 +146,49 @@ jobs:
           name: Bruma-Instalador
           path: pescador3d/instalador/saida/*.exe
           if-no-files-found: error
+
+  # v0.9.17: pacote da Microsoft Store (MSIX). A Store assina o pacote depois da certificação, então ele sai daqui
+  # sem assinatura. Identidade em pescador3d/loja/identidade.json (vazia = pacote de TESTE, que a Store recusa).
+  loja:
+    needs: exportar
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            pescador3d/loja
+            pescador3d/ferramentas/loja
+            pescador3d/project.godot
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: Bruma-Windows
+          path: pescador3d/build
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Montar o MSIX
+        working-directory: pescador3d
+        run: python ferramentas/loja/montar_msix.py --exe build/Bruma.exe
+
+      - name: Conferir instalando (modo desenvolvedor no runner)
+        continue-on-error: true
+        shell: pwsh
+        working-directory: pescador3d
+        run: |
+          reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" /v AllowDevelopmentWithoutDevLicense /t REG_DWORD /d 1 /f | Out-Null
+          $ErrorActionPreference = 'Stop'
+          Add-AppxPackage -Register (Resolve-Path loja\saida\pacote\AppxManifest.xml)
+          $p = Get-AppxPackage | Where-Object { $_.InstallLocation -like '*loja\saida\pacote*' }
+          if (-not $p) { throw "o pacote não aparece depois de registrar" }
+          Write-Host ("registrado: " + $p.PackageFullName)
+          Remove-AppxPackage $p.PackageFullName
+          Write-Host "removido"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bruma-Loja
+          path: pescador3d/loja/saida/*.msix
+          if-no-files-found: error
