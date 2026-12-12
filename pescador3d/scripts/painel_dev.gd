@@ -1,5 +1,5 @@
 extends CanvasLayer
-## v0.8.7: painel do desenvolvedor (F8). Para testar sem esperar: teletransporte, hora e clima, barco, o horror da
+## v0.8.7: painel do desenvolvedor (abre com ";"; v0.9.16: só no modo de teste, scripts/modo_dev.gd). Para testar sem esperar: teletransporte, hora e clima, barco, o horror da
 ## noite (medo, canto da Mãe-d'água, coisa de baixo, vultos), peixes, fauna, missões, a história do Bento e os
 ## cartões finais. Nada aqui é salvo à parte: o que muda no jogo é salvo como sempre.
 ## (A baleia de teste, que antes ficava no F8, agora é o botão "Baleia".)

@@ -79,6 +79,10 @@ jobs:
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p build
+          # v0.9.16: a versão do .exe (Propriedades > Detalhes) vem do project.godot, como a da tela inicial e a do instalador
+          versao=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot | head -1)
+          sed -i "s/^application\/file_version=.*/application\/file_version=\"${versao}.0\"/; s/^application\/product_version=.*/application\/product_version=\"${versao}.0\"/" export_presets.cfg
+          grep -n "file_version\|product_version" export_presets.cfg
           ../godot --headless --path . --export-debug "Android" build/Bruma.apk
           # v0.9.9: o "shader baker" (shaders já compilados dentro do .exe, menos tranco na primeira vez) só roda com
           # uma placa de vídeo de verdade; no runner usamos a placa de software (lavapipe) numa tela virtual.

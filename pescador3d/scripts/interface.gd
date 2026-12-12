@@ -30,6 +30,7 @@ const BotaoAq = preload("res://scripts/botao_aquarela.gd")
 const DeslizanteAq = preload("res://scripts/deslizante_aquarela.gd")
 const VEU = preload("res://shaders/veu_aquarela.gdshader")
 const T = preload("res://scripts/idioma.gd")
+const ModoDev = preload("res://scripts/modo_dev.gd")   # v0.9.16: ferramentas de ajuste só no modo de teste
 const Teclas = preload("res://scripts/teclas.gd")     # v0.9.6: Opções > Controles
 const TelaInicial = preload("res://scripts/tela_inicial.gd")
 const Marca = preload("res://scripts/marca.gd")
@@ -483,7 +484,7 @@ func _atualizar_cabecalho() -> void:
             subtitulo_menu.text = T.t("Clique numa ação e aperte o botão novo no controle. B volta e Start abre o menu (fixos).") if _aba_controles == "controle" else T.t("Clique numa ação e aperte a tecla nova. Esc cancela.")
         "graficos":
             titulo_menu.text = T.t("GRÁFICOS")
-            subtitulo_menu.text = T.t("Qualidade e desempenho (o mesmo do F10).")
+            subtitulo_menu.text = T.t("Qualidade e desempenho (o mesmo do F10).") if ModoDev.ligado() else T.t("Qualidade e desempenho.")
 
 ## ESC dentro de uma subpágina volta um nível (em vez de fechar a pausa).
 func _unhandled_input(event: InputEvent) -> void:
@@ -588,10 +589,16 @@ func _construir_graficos(pag: VBoxContainer) -> void:
     _botao_fps_tela.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _botao_fps_tela.pressed.connect(_graf.bind("mostrar_fps", 0))
     fila_t.add_child(_botao_fps_tela)
-    pag.add_child(_t(_botao_aq("", "ocre", 58.0, Aq.CREME, 24, Vector2(440, 48)), "AVANÇADO  (luz, névoa, reflexos, pintura)  [F11]", _graf.bind("avancado", 0)))
-    pag.add_child(_t(_botao_aq("", "mar", 59.0, Aq.CREME, 18, Vector2(440, 38)), "Teste de desempenho da GPU (≈2 min)  [F2]", _graf.bind("bancada", 0)))
+    # v0.9.16: painel Cinema, teste de GPU e registro de quedas são ferramentas de ajuste, só em português: no jogo
+    # lançado ficam escondidos (modo de teste: scripts/modo_dev.gd). O que o jogador precisa está traduzido acima.
+    var dev: bool = ModoDev.ligado()
+    var b_avancado := _t(_botao_aq("", "ocre", 58.0, Aq.CREME, 24, Vector2(440, 48)), "AVANÇADO  (luz, névoa, reflexos, pintura)  [F11]", _graf.bind("avancado", 0))
+    var b_bancada := _t(_botao_aq("", "mar", 59.0, Aq.CREME, 18, Vector2(440, 38)), "Teste de desempenho da GPU (≈2 min)  [F2]", _graf.bind("bancada", 0))
     # v0.9.6: as quedas abaixo de 30 FPS ficam anotadas em desempenho.txt (scripts/desempenho.gd)
-    pag.add_child(_t(_botao_aq("", "mar", 57.0, Aq.CREME, 18, Vector2(440, 38)), "Abrir registro de quedas de FPS", _graf.bind("registro", 0)))
+    var b_registro := _t(_botao_aq("", "mar", 57.0, Aq.CREME, 18, Vector2(440, 38)), "Abrir registro de quedas de FPS", _graf.bind("registro", 0))
+    for b in [b_avancado, b_bancada, b_registro]:
+        b.visible = dev
+        pag.add_child(b)
 
 func _graf(o_que: String, n: int) -> void:
     if graficos == null:
@@ -972,7 +979,7 @@ func _construir_porto() -> void:
             v.custom_minimum_size = Vector2(1.5, 0)
             grade.add_child(v)
         grade.add_child(_celula_oficina(id, 30.0 + i * 3.7))
-    var nota := _nova_label(T.t("● comprado · ○ por comprar · atalho: a tecla entre colchetes"), 15, COR_SUAVE)
+    var nota := _t(_nova_label("", 15, COR_SUAVE), "● comprado · ○ por comprar · atalho: a tecla entre colchetes") as Label   # v0.9.16: acompanha a troca de idioma
     nota.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     oficina.add_child(nota)
     col.add_child(oficina)
@@ -1040,7 +1047,8 @@ func mostrar_porto(d: Dictionary) -> void:
     var n_ab: int = int(d.get("noite", {}).get("aberrantes", 0))
     var comuns: int = int(d.peixes) - n_ab
     if comuns > 0:
-        _porto_situacao("peixe", T.t("%d peixe(s) · %s kg") % [comuns, ("%.1f" % d.peso).replace(".", ",")] + ((T.t("  ·  %d aberrante(s) ficam") % n_ab) if n_ab > 0 else ""),
+        var kg: String = ("%.1f" % d.peso).replace(".", ",")      # v0.9.16: singular e plural de verdade ("1 pez", não "1 pez/peces")
+        _porto_situacao("peixe", (T.t("1 peixe · %s kg") % kg if comuns == 1 else T.t("%d peixes · %s kg") % [comuns, kg]) + ((T.t("  ·  %d aberrante(s) ficam") % n_ab) if n_ab > 0 else ""),
                 T.t("Vender por R$ %d   [1]") % int(d.valor), true)
     elif n_ab > 0:
         _porto_situacao("peixe", T.t("Só aberrantes a bordo: ninguém daqui compra (aba Noite)"), "", false)

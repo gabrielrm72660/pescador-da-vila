@@ -8,7 +8,7 @@ A = {
     "F ou clique: continuar   •   ESC: pular": ("F o clic: continuar   •   ESC: saltar", "F or click: continue   •   ESC: skip", "F 或点击：继续   •   ESC：跳过"),
     "ESPERE...": ("ESPERA...", "WAIT...", "等一下……"),
     "AGORA!": ("¡AHORA!", "NOW!", "就是现在！"),
-    "%d peixe(s)": ("%d pez(es)", "%d fish", "%d 条鱼"),
+    "%d peixe(s)": ("%d pez/peces", "%d fish", "%d 条鱼"),
     "Conversar com %s": ("Hablar con %s", "Talk to %s", "与%s交谈"),
     "Viagem livre": ("Viaje libre", "Free voyage", "自由航行"),
     "Missão %d de %d": ("Misión %d de %d", "Mission %d of %d", "任务 %d / %d"),
@@ -43,8 +43,8 @@ A = {
     "O tempo avança: %s (%s).": ("El tiempo avanza: %s (%s).", "Time moves on: %s (%s).", "时间推移：%s（%s）。"),
     "Estado do mar: %s. (F6 para alternar)": ("Estado del mar: %s. (F6 para alternar)", "Sea state: %s. (F6 to switch)", "海况：%s。（F6 切换）"),
     "Reiniciar a viagem? Pressione R de novo para confirmar.": ("¿Reiniciar el viaje? Pulsa R de nuevo para confirmar.", "Restart the voyage? Press R again to confirm.", "重新开始航行？再按一次 R 确认。"),
-    "Lanterna do barco ligada. [L]": ("Linterna del barco encendida. [L]", "Boat lantern on. [L]", "船灯已开。[L]"),
-    "Lanterna do barco desligada. [L]": ("Linterna del barco apagada. [L]", "Boat lantern off. [L]", "船灯已关。[L]"),
+    "Lanterna do barco ligada. [L]": ("Farol del barco encendido. [L]", "Boat lantern on. [L]", "提灯已点亮。[L]"),
+    "Lanterna do barco desligada. [L]": ("Farol del barco apagado. [L]", "Boat lantern off. [L]", "提灯已熄灭。[L]"),
     "Viagem retomada: %s, R$ %d na carteira.": ("Viaje retomado: %s, R$ %d en la cartera.", "Voyage resumed: %s, R$ %d in your wallet.", "航行继续：%s，钱包里有 R$ %d。"),
     "Procure um cardume no radar (os peixinhos), pare perto dele e aperte F.": ("Busca un cardumen en el radar (los pececitos), detente cerca y pulsa F.", "Look for a school on the radar (the little fish), stop near it and press F.", "在雷达上找鱼群（小鱼图标），靠近后停船并按 F。"),
     "Viagem reiniciada. Missão: capturar três peixes.": ("Viaje reiniciado. Misión: capturar tres peces.", "Voyage restarted. Mission: catch three fish.", "航行已重新开始。任务：钓到三条鱼。"),
@@ -80,7 +80,7 @@ A = {
     "O cardume do radar era só bruma. Não adianta persegui-lo.": ("El cardumen del radar era solo bruma. No sirve de nada perseguirlo.", "The school on the radar was just bruma. No use chasing it.", "雷达上的鱼群只是海雾造成的假象，追也没用。"),
 
     # ---- mensagens da pesca
-    "Pescado: %s de %s kg!": ("¡Pescado: %s de %s kg!", "Caught: %s, %s kg!", "钓到：%s，%s 公斤！"),
+    "Pescado: %s de %s kg!": ("¡Capturado: %s de %s kg!", "Caught: %s, %s kg!", "钓到：%s，%s 公斤！"),
     " O cardume se dispersou.": (" El cardumen se dispersó.", " The school has scattered.", " 鱼群散开了。"),
     "Reduza a velocidade do barco para menos de 2 nós antes de pescar.": ("Reduce la velocidad del barco a menos de 2 nudos antes de pescar.", "Slow the boat below 2 knots before fishing.", "捕鱼前请把船速降到 2 节以下。"),
     "Nenhum cardume ao alcance. O radar mostra onde estão os peixes.": ("Ningún cardumen al alcance. El radar muestra dónde están los peces.", "No school in range. The radar shows where the fish are.", "附近没有鱼群。雷达会显示鱼在哪里。"),
@@ -173,10 +173,10 @@ A = {
     "Ilhota do Meio": ("Islote do Meio", "Middle Islet", "中屿"),
     "Ilhota das Garças": ("Islote das Garças", "Garças Islet", "白鹭屿"),
     "Ilhéu do Cação": ("Islote do Cação", "Cação Islet", "鲨鱼屿"),
-    "Ilhéu da Agulha": ("Islote da Agulha", "Agulha Islet", "针屿"),
-    "Recife da Agulha": ("Arrecife da Agulha", "Agulha Reef", "针屿礁"),
-    "Banco das Cavalas": ("Banco das Cavalas", "Cavalas Bank", "马鲛鱼浅滩"),
-    "Canal das Sardinhas": ("Canal das Sardinhas", "Sardinhas Channel", "沙丁鱼水道"),
+    "Ilhéu da Agulha": ("Islote da Agulha", "Needle Islet", "针屿"),
+    "Recife da Agulha": ("Arrecife da Agulha", "Needle Reef", "针屿礁"),
+    "Banco das Cavalas": ("Banco das Cavalas", "Mackerel Bank", "马鲛鱼浅滩"),
+    "Canal das Sardinhas": ("Canal das Sardinhas", "Sardine Channel", "沙丁鱼水道"),
 
     # ---- NPCs
     "Seu Jacinto": ("Don Jacinto", "Mr. Jacinto", "雅辛托老爹"),

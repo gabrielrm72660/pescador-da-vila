@@ -16,6 +16,7 @@ AppName=Bruma
 AppVersion={#Versao}
 AppVerName=Bruma {#Versao}
 AppPublisher=Gabriel Medeiros
+AppCopyright=© 2026 Gabriel Medeiros
 DefaultDirName={autopf}\Bruma
 DefaultGroupName=Bruma
 DisableProgramGroupPage=yes
@@ -45,9 +46,12 @@ Name: "atalho"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:Ad
 [Files]
 Source: "{#Origem}\Bruma.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "bruma.ico"; DestDir: "{app}"; Flags: ignoreversion
+; v0.9.16: licenças do Godot, dos componentes dele e das fontes (as licenças pedem que o texto acompanhe o jogo)
+Source: "LICENCAS.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Bruma"; Filename: "{app}\Bruma.exe"; IconFilename: "{app}\bruma.ico"
+Name: "{group}\Licenças"; Filename: "{app}\LICENCAS.txt"
 Name: "{group}\{cm:UninstallProgram,Bruma}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Bruma"; Filename: "{app}\Bruma.exe"; IconFilename: "{app}\bruma.ico"; Tasks: atalho
 

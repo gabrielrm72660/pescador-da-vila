@@ -144,6 +144,8 @@ func _input(event: InputEvent) -> void:
         _n_raw += 1
         _ultimo_mouse = event.position
     if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F9:
+        if not preload("res://scripts/modo_dev.gd").ligado():        # v0.9.16: o Construtor é ferramenta de teste
+            return
         get_viewport().set_input_as_handled()
         if ativo:
             fechar()

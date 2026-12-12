@@ -7,6 +7,7 @@ const ARQUIVO := "user://pescador_graficos.json"
 const Bancada = preload("res://scripts/bancada_gpu.gd")
 const T = preload("res://scripts/idioma.gd")
 const Cinema = preload("res://scripts/cinema.gd")
+const ModoDev = preload("res://scripts/modo_dev.gd")   # v0.9.16: F10 e F2 só no modo de teste
 const MesaSom = preload("res://scripts/mesa_som.gd")
 static var modo_editor: bool = false     # Modo Construtor aberto: nada de vegetação desbastada (quem edita precisa ver tudo)
 const NOMES := ["Baixa", "Média", "Alta", "Ultra"]
@@ -95,14 +96,14 @@ func alternar() -> void:
 
 func _input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo:
-        if event.physical_keycode == KEY_F10:
+        if event.physical_keycode == KEY_F10 and ModoDev.ligado():
             if _bancada == null:
                 alternar()
             get_viewport().set_input_as_handled()
         elif event.physical_keycode == KEY_F3:
             alternar_fps()
             get_viewport().set_input_as_handled()
-        elif event.physical_keycode == KEY_F2:
+        elif event.physical_keycode == KEY_F2 and ModoDev.ligado():
             iniciar_bancada()
             get_viewport().set_input_as_handled()
 
@@ -250,6 +251,7 @@ func _construir() -> void:
     mesa_botao.pressed.connect(func():
         alternar()
         mesa.alternar())
+    mesa_botao.visible = preload("res://scripts/modo_dev.gd").ligado()   # v0.9.16: só no modo de teste
     coluna.add_child(mesa_botao)
     var teste := Button.new()
     teste.text = "TESTE DE DESEMPENHO DA GPU (≈2 min) [F2]"
@@ -604,7 +606,9 @@ func _ajuste_automatico(delta: float) -> void:
         if _qualidade_opcao != null:
             _qualidade_opcao.select(qualidade)
         _salvar()
-        qualidade_ajustada.emit(T.t("Quadros baixos (%d FPS): qualidade ajustada para %s. F10 muda.") % [roundi(fps), T.t(NOMES[qualidade])])
+        var aviso_baixo: String = "Quadros baixos (%d FPS): qualidade ajustada para %s. F10 muda." if ModoDev.ligado() \
+                else "Quadros baixos (%d FPS): qualidade ajustada para %s. Mude em Opções > Gráficos."
+        qualidade_ajustada.emit(T.t(aviso_baixo) % [roundi(fps), T.t(NOMES[qualidade])])
 
 func _carregar() -> void:
     if not FileAccess.file_exists(ARQUIVO):

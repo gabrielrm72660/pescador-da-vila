@@ -926,7 +926,8 @@ func _painel_porao() -> void:
         _texto(Vector2(x, y), T.t(String(sob.especie)), 32, Color(porao.CORES.get(sob.especie, CREME)).darkened(0.45), HORIZONTAL_ALIGNMENT_LEFT, -1.0, true)
         draw_string(_fonte, Vector2(x, y + 28.0), "%s kg  •  %s" % [("%.1f" % sob.peso).replace(".", ","), T.t(String(sob.get("qualidade", "Regular")))], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Aq.NANQUIM)
     else:
-        _texto(Vector2(x, y), T.t("%d peixe(s)") % porao.n_peixes(), 32, Aq.NANQUIM, HORIZONTAL_ALIGNMENT_LEFT, -1.0, true)
+        var n_peixes: int = porao.n_peixes()                  # v0.9.16: singular e plural de verdade
+        _texto(Vector2(x, y), T.t("1 peixe") if n_peixes == 1 else T.t("%d peixes") % n_peixes, 32, Aq.NANQUIM, HORIZONTAL_ALIGNMENT_LEFT, -1.0, true)
         draw_string(_fonte, Vector2(x, y + 28.0), "%s kg  •  R$ %d" % [("%.1f" % porao.peso_total()).replace(".", ","), porao.valor_total()], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Aq.NANQUIM)
     var dicas := [T.t("Clique num peixe para pegar."), T.t("Clique numa casa para soltar."), T.t("R ou botão direito: girar.")] if not porao.itens.is_empty() \
             else [T.t("Vazio. Pare perto de um"), T.t("cardume e pesque com F."), T.t("Peixe grande ocupa mais casas.")]

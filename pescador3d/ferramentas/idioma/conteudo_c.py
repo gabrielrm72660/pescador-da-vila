@@ -18,7 +18,7 @@ C = {
     "Recorde": ("Récord", "Record", "纪录"),
     "Luta": ("Lucha", "Fight", "搏斗"),
     "Fim do caderno.": ("Fin del cuaderno.", "End of the logbook.", "图鉴到此结束。"),
-    "Nova espécie no caderno: %s! [P]": ("¡Nueva especie en el cuaderno: %s! [P]", "New species in the logbook: %s! [P]", "图鉴新增物种：%s！[P]"),
+    "Nova espécie no caderno: %s! [P]": ("¡Nueva especie en tu colección: %s! [P]", "New species in your collection: %s! [P]", "图鉴新增物种：%s！[P]"),
     # zonas
     "Costa": ("Costa", "Coast", "海岸"),
     "Recife": ("Arrecife", "Reef", "礁石"),
@@ -44,11 +44,11 @@ C = {
     "Peixe de fundo, de carne branca e firme. Vive no cascalho perto das pedras.": ("Pez de fondo, de carne blanca y firme. Vive en la grava cerca de las rocas.", "A bottom fish with firm white flesh. It lives on the gravel near the rocks.", "底栖鱼，肉质白而紧实。生活在岩石附近的碎石上。"),
     "Rápida e listrada, caça sardinha em mar aberto. Briga com força e corre de repente.": ("Rápida y rayada, caza sardinas en mar abierto. Pelea con fuerza y arranca de repente.", "Fast and striped, it hunts sardines in open water. It fights hard and bolts without warning.", "速度快，身上有条纹，在开阔海域追捕沙丁鱼。挣扎有力，常常突然冲刺。"),
     "Dentes à mostra e arrancadas curtas. Gosta de água clara e só caça de dia.": ("Dientes a la vista y arranques cortos. Le gusta el agua clara y solo caza de día.", "Teeth bared and short bursts of speed. It likes clear water and hunts only by day.", "露着尖牙，爆发短促。喜欢清澈的水，只在白天捕猎。"),
-    "Musculoso, anda em bando e ronda os bancos de areia. Puxa a linha em zigue-zague.": ("Musculoso, anda en grupo y ronda los bancos de arena. Tira del sedal en zigzag.", "Muscular, it travels in packs around the sandbanks. It pulls the line in zigzags.", "肌肉发达，成群出没在沙洲周围。拉线时左冲右突。"),
+    "Musculoso, anda em bando e ronda os bancos de areia. Puxa a linha em zigue-zague.": ("Musculoso, anda en grupo y ronda los bancos de arena. Tira de la línea en zigzag.", "Muscular, it travels in packs around the sandbanks. It pulls the line in zigzags.", "肌肉发达，成群出没在沙洲周围。拉线时左冲右突。"),
     "Parente grande do xaréu, cruza o mar aberto em grupos pequenos. Cansa o braço de qualquer um.": ("Pariente grande del jurel, cruza el mar abierto en grupos pequeños. Cansa el brazo de cualquiera.", "The jack's big cousin, it crosses open water in small groups. It wears out anyone's arm.", "鲹鱼的大个子亲戚，结成小群穿越开阔海域。谁的胳膊都能被它累酸。"),
     "Abre as nadadeiras como asas e plana dezenas de metros sobre as ondas para fugir dos predadores.": ("Abre las aletas como alas y planea decenas de metros sobre las olas para huir de los depredadores.", "It spreads its fins like wings and glides dozens of metres over the waves to escape predators.", "把胸鳍像翅膀一样展开，在浪尖上滑翔几十米，躲避捕食者。"),
     "Verde e ouro quando sai da água, perde a cor em minutos. Segue troncos e destroços no alto-mar.": ("Verde y oro al salir del agua, pierde el color en minutos. Sigue troncos y restos en alta mar.", "Green and gold out of the water, it loses its colour within minutes. It follows logs and debris on the high seas.", "出水时金绿交辉，几分钟就褪色。在远海追随漂木和残骸。"),
-    "Nadador incansável do alto-mar. O mais valioso do cais, e o que mais rompe linha.": ("Nadador incansable de alta mar. El más valioso del muelle, y el que más sedales rompe.", "A tireless high-seas swimmer. The most valuable catch at the pier, and the biggest line-breaker.", "远海里不知疲倦的游泳健将。码头上最值钱的鱼，也最容易挣断鱼线。"),
+    "Nadador incansável do alto-mar. O mais valioso do cais, e o que mais rompe linha.": ("Nadador incansable de alta mar. El más valioso del muelle, y el que más líneas rompe.", "A tireless high-seas swimmer. The most valuable catch at the pier, and the biggest line-breaker.", "远海里不知疲倦的游泳健将。码头上最值钱的鱼，也最容易挣断鱼线。"),
     "O mais rápido do oceano. Ergue a vela e salta fora d'água para se livrar do anzol.": ("El más rápido del océano. Levanta la vela y salta fuera del agua para soltarse del anzuelo.", "The fastest fish in the ocean. It raises its sail and leaps clear of the water to throw the hook.", "海洋里最快的鱼。竖起背鳍，跃出水面，想甩掉鱼钩。"),
     "Vermelha e de carne nobre, vive nas pedras de São Pedro. No cais de lá pagam mais por ela.": ("Roja y de carne fina, vive en las rocas de São Pedro. En el muelle de allí pagan más por ella.", "Red with prized flesh, it lives on the rocks of São Pedro. The pier there pays extra for it.", "通体红色，肉质上乘，生活在圣佩德罗的岩石间。那里的码头会出高价。"),
     "Grande e forte, com uma faixa escura no olho. Ronda as águas fundas em volta de São Pedro.": ("Grande y fuerte, con una franja oscura en el ojo. Ronda las aguas profundas alrededor de São Pedro.", "Big and strong, with a dark band through the eye. It patrols the deep water around São Pedro.", "体型大、力气足，眼部有一道深色条纹。在圣佩德罗周围的深水中巡游。"),
@@ -56,7 +56,7 @@ C = {
 
     # ================= a história do Bento =================
     "Bento": ("Bento", "Bento", "本托"),
-    "O compadre que a bruma levou": ("El compadre que se llevó la bruma", "The old friend the mist took", "被迷雾带走的老友"),
+    "O compadre que a bruma levou": ("El compadre al que se llevó la bruma", "The old friend the mist took", "被迷雾带走的老友"),
     "Diário do Bento": ("Diario de Bento", "Bento's logbook", "本托的航海日记"),
     "Uma página molhada": ("Una página mojada", "A wet page", "一页湿透的纸"),
     "Páginas achadas: %d de %d": ("Páginas encontradas: %d de %d", "Pages found: %d of %d", "已找到：%d / %d 页"),
@@ -73,7 +73,7 @@ C = {
     "Numa noite de bruma, navegue a oeste de São Pedro e siga o som do sino.": ("En una noche de bruma, navega al oeste de São Pedro y sigue el sonido de la campana.", "On a night of mist, sail west of São Pedro and follow the sound of the bell.", "在起雾的夜晚，向圣佩德罗以西航行，循着钟声前进。"),
     # falas dos NPCs
     "Pescador, você sabe de quem era o barco que você herdou? O Estrela d'Alva era do Bento, compadre meu e do Jacinto.": ("Pescador, ¿sabes de quién era el barco que heredaste? El Estrela d'Alva era de Bento, compadre mío y de Jacinto.", "Fisherman, do you know whose boat you inherited? The Estrela d'Alva belonged to Bento, an old friend of mine and Jacinto's.", "渔夫，你知道你继承的这条船原来是谁的吗？晨星号是本托的，他是我和雅辛托的老朋友。"),
-    "Faz três anos ele saiu numa noite de bruma e não voltou. Acharam só o barco, à deriva, com a lanterna apagada.": ("Hace tres años salió en una noche de bruma y no volvió. Solo encontraron el barco, a la deriva, con el farol apagado.", "Three years ago he went out on a night of mist and never came back. They only found the boat, adrift, its lantern out.", "三年前，他在一个起雾的夜晚出海，再也没回来。人们只找到了那条船，漂在海上，船灯已经灭了。"),
+    "Faz três anos ele saiu numa noite de bruma e não voltou. Acharam só o barco, à deriva, com a lanterna apagada.": ("Hace tres años salió en una noche de bruma y no volvió. Solo encontraron el barco, a la deriva, con el farol apagado.", "Three years ago he went out on a night of mist and never came back. They only found the boat, adrift, its lantern out.", "三年前，他在一个起雾的夜晚出海，再也没回来。人们只找到了那条船，漂在海上，船上的提灯已经灭了。"),
     "O Jacinto não gosta de falar disso. Mas ele te deve essa conversa. Vá até a Vila.": ("A Jacinto no le gusta hablar de eso. Pero te debe esa conversación. Ve a la Vila.", "Jacinto doesn't like to talk about it. But he owes you that talk. Go to the Vila.", "雅辛托不爱提这件事。但他欠你一个交代。去港口镇吧。"),
     "O Abílio te contou, não foi? Pois é. O Bento não morreu no mar. Ele sumiu na bruma.": ("Abílio te lo contó, ¿no? Pues sí. Bento no murió en el mar. Desapareció en la bruma.", "Abílio told you, didn't he? Well. Bento didn't die at sea. He vanished into the mist.", "阿比利奥都告诉你了吧？是啊。本托不是死在海上，他是消失在迷雾里。"),
     'Na véspera ele me disse: "vou atrás do sino". Eu achei que era conversa de quem bebeu demais.': ('La víspera me dijo: "voy tras la campana". Pensé que era cosa de alguien que había bebido de más.', 'The night before, he told me: "I\'m going after the bell." I thought it was just drink talking.', "前一天晚上他对我说：“我要去找那口钟。”我还以为他喝多了。"),
@@ -125,12 +125,12 @@ C = {
     # ================= cursor (v0.7.4) =================
     "Mexa o mouse para olhar em volta. Segure Alt para usar o cursor.": ("Mueve el ratón para mirar alrededor. Mantén Alt para usar el cursor.", "Move the mouse to look around. Hold Alt to use the cursor.", "移动鼠标环顾四周。按住 Alt 使用光标。"),
     # ================= toque (celular) =================
-    "Leme": ("Timón", "Helm", "舵"),
+    "Leme": ("Timón", "Rudder", "舵"),
     "Pescar": ("Pescar", "Fish", "捕鱼"),
     "Frear": ("Frenar", "Brake", "刹车"),
     "Carta": ("Carta", "Chart", "海图"),
-    "Isca": ("Cebo", "Bait", "饵料"),
-    "Fundo": ("Fondo", "Depth", "深度"),
+    "Isca": ("Carnada", "Bait", "饵料"),
+    "Fundo": ("Fondo", "Bottom", "底层"),
     "Técnica": ("Técnica", "Technique", "技巧"),
     "Luz": ("Luz", "Light", "灯"),
     "Buzina": ("Bocina", "Horn", "汽笛"),

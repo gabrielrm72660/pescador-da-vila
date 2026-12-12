@@ -1,5 +1,6 @@
 extends CanvasLayer
 ## Mesa de som (F8, ou o botão no painel de gráficos F10): ajuste da mixagem de ouvido, com o jogo rodando.
+## v0.9.16: só no modo de teste (scripts/modo_dev.gd): no jogo lançado, nem a tecla nem o botão aparecem.
 ##
 ## Cada controle mexe num número que antes estava fixo no scripts/som.gd (ver MIX_PADRAO lá). Os padrões do painel são
 ## a mixagem da versão: abrir e não mexer em nada não muda som nenhum. À esquerda ficam os medidores de pico de cada
@@ -109,7 +110,8 @@ func alternar() -> void:
             som.salvar_mix()
 
 func _input(event: InputEvent) -> void:
-    if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F8:
+    if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F8 \
+            and preload("res://scripts/modo_dev.gd").ligado():       # v0.9.16: só no modo de teste
         alternar()
         get_viewport().set_input_as_handled()
 

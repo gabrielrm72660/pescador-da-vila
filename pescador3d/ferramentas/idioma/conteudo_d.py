@@ -42,7 +42,7 @@ D = {
     "- Peixe pesado puxa a tensão para cima sozinho: use a técnica Suave.": en("- Heavy fish raise the tension on their own: use the Gentle technique."),
     "Jeitos de lutar": en("Ways of fighting"),
     "Qualidade e dicas do mar": en("Quality and sea tips"),
-    "- Qualidade: Excepcional vale 28% a mais, Boa 12% a mais, Regular o preço da tabela.": en("- Quality: Exceptional is worth 28% more, Good 12% more, Regular the list price."),
+    "- Qualidade: Excepcional vale 28% a mais, Boa 12% a mais, Regular o preço da tabela.": en("- Quality: Exceptional is worth 28% more, Good 12% more, Fair the list price."),
     "- Sardinha, barracuda e peixe-voador só aparecem de dia; olho-de-cão e moreia só de noite. A garoupa sai mais à noite.": en("- Sardine, barracuda and flying fish only show up by day; bigeye and moray only at night. Grouper bites more at night."),
     "- O posto da Ilha das Rocas paga 30% a mais pelo peixe. Em São Pedro, a cioba vale mais.": en("- The station on Rocas Island pays 30% more for fish. In São Pedro, snapper is worth more."),
     "- Encomenda cumprida na venda rende o bônus junto.": en("- An order filled when you sell pays its bonus too."),

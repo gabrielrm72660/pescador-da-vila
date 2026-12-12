@@ -27,6 +27,7 @@ const Teclas = preload("res://scripts/teclas.gd")
 const Tutorial = preload("res://scripts/tutorial.gd")
 const PosHistoria = preload("res://scripts/pos_historia.gd")
 const Aquecimento = preload("res://scripts/aquecimento.gd")   # v0.9.8: torneio, encomendas raras, recordes         # v0.9.7: os primeiros 10 minutos             # v0.9.6: Opções > Controles
+const ModoDev = preload("res://scripts/modo_dev.gd")         # v0.9.16: ferramentas de teste só no modo de teste
 const PainelDev = preload("res://scripts/painel_dev.gd")     # v0.8.7: F8, para testar      # v0.6.0: vultos e miragens da bruma
 var fantasmas: Node3D
 var historia: Node
@@ -425,7 +426,7 @@ func _unhandled_input(event: InputEvent) -> void:
     if not iniciado or (construtor != null and construtor.ativo) or interface.dialogo_ativo():
         return
     if event is InputEventKey and event.pressed and not event.echo:
-        if event.unicode == 59 or event.keycode == KEY_SEMICOLON:      # v0.8.10: ';' abre o painel do desenvolvedor (ABNT2 ou US)
+        if (event.unicode == 59 or event.keycode == KEY_SEMICOLON) and ModoDev.ligado():   # v0.8.10: ';' abre o painel do desenvolvedor (ABNT2 ou US)
             painel_dev.alternar()
             return
         # v0.9.6: teclas trocáveis (scripts/teclas.gd): a tecla apertada vira a tecla padrão da ação escolhida
@@ -462,7 +463,8 @@ func _unhandled_input(event: InputEvent) -> void:
                 KEY_H:
                     buzinar()
                 KEY_K:
-                    interface.aviso(Idioma.t("Clima: %s. [K] alternar") % Idioma.t(clima.alternar_clima()))
+                    if ModoDev.ligado():
+                        interface.aviso(Idioma.t("Clima: %s. [K] alternar") % Idioma.t(clima.alternar_clima()))
                 KEY_F, KEY_E, KEY_ESCAPE: zarpar()
             return
         match k_acao:
@@ -502,18 +504,22 @@ func _unhandled_input(event: InputEvent) -> void:
                 if not interface.fechar_painel():      # ESC fecha primeiro o painel aberto
                     alternar_pausa()
             KEY_T:
-                clima.avancar(3.0)
-                interface.aviso(Idioma.t("O tempo avança: %s (%s).") % [clima.texto_hora(), Idioma.t(clima.nome_do_momento())])
+                if ModoDev.ligado():                     # v0.9.16: teclas de teste só no modo de teste
+                    clima.avancar(3.0)
+                    interface.aviso(Idioma.t("O tempo avança: %s (%s).") % [clima.texto_hora(), Idioma.t(clima.nome_do_momento())])
             KEY_M:
                 interface.aviso(Idioma.t("Carta náutica aberta. [M] fecha.") if interface.alternar_mapa() else Idioma.t("Carta náutica fechada."))
             KEY_F6:
-                interface.aviso(Idioma.t("Estado do mar: %s. (F6 para alternar)") % Idioma.t(oceano.alternar_estado()))
+                if ModoDev.ligado():
+                    interface.aviso(Idioma.t("Estado do mar: %s. (F6 para alternar)") % Idioma.t(oceano.alternar_estado()))
             KEY_F7:
-                if clima.modo_clima != 0:
-                    clima.definir_clima(0)
-                interface.aviso(oceano.testar_tempestade())
+                if ModoDev.ligado():
+                    if clima.modo_clima != 0:
+                        clima.definir_clima(0)
+                    interface.aviso(oceano.testar_tempestade())
             KEY_F4:
-                _diagnostico_navegacao()
+                if ModoDev.ligado():
+                    _diagnostico_navegacao()
             KEY_L:
                 alternar_luz()
             KEY_H:
@@ -522,7 +528,8 @@ func _unhandled_input(event: InputEvent) -> void:
                 if not em_pausa and assombro != null:
                     assombro.tocar_sino()
             KEY_K:
-                interface.aviso(Idioma.t("Clima: %s. [K] alternar") % Idioma.t(clima.alternar_clima()))
+                if ModoDev.ligado():
+                    interface.aviso(Idioma.t("Clima: %s. [K] alternar") % Idioma.t(clima.alternar_clima()))
             KEY_R:
                 if relogio - pedido_reinicio <= 2.5:
                     pedido_reinicio = -10.0
@@ -537,7 +544,7 @@ func _diagnostico_navegacao() -> void:
     var superficie: float = oceano.altura_em(pos)
     var distancia_porto: float = _ilha_do_cais_mais_perto().distancia_do_cais(pos)
     var mensagem: String = "DIAG: %.1f nós · água %.1fm · fundo %.1fm · cais %.0fm" % [barco.nos(), superficie, fundo, distancia_porto]
-    print("[BRUMA v0.9.14] ", mensagem, " | FPS=", Engine.get_frames_per_second(), " | Cardumes=", cardumes.lista.size())
+    print("[BRUMA v%s] " % ProjectSettings.get_setting("application/config/version", "?"), mensagem, " | FPS=", Engine.get_frames_per_second(), " | Cardumes=", cardumes.lista.size())
     interface.aviso(mensagem)
 
 ## v0.7.9: buzina náutica [H]. Um toque por vez (não empilha enquanto ainda soa).
