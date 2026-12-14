@@ -2719,6 +2719,26 @@ func _dist_cais(pos: Vector3) -> float:
     var t := clampf((p - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0)
     return p.distance_to(a + (b - a) * t)
 
+## v0.9.18: o cais com corpo para a física do barco: o passadiço (3,4 m) e a plataforma larga da ponta (7,6 m),
+## cada um uma caixa {centro, eixo (ao longo do cais), meio_c, meio_l} no plano XZ. Folga de 0,1 m das defensas.
+const CABECA_CAIS_C := 4.4
+const CABECA_CAIS_L := 7.6
+func caixas_cais() -> Array:
+    if not tem_cais or cais_inicio.distance_squared_to(cais_ponta) < 0.01:
+        return []
+    var a := Vector2(cais_inicio.x, cais_inicio.z)
+    var b := Vector2(cais_ponta.x, cais_ponta.z)
+    var eixo: Vector2 = (b - a).normalized()
+    var corpo: float = COMPRIMENTO_CAIS - CABECA_CAIS_C
+    return [
+        {"centro": a + eixo * corpo * 0.5, "eixo": eixo, "meio_c": corpo * 0.5, "meio_l": LARGURA_CAIS * 0.5 + 0.1},
+        {"centro": b - eixo * CABECA_CAIS_C * 0.5, "eixo": eixo, "meio_c": CABECA_CAIS_C * 0.5, "meio_l": CABECA_CAIS_L * 0.5 + 0.1},
+    ]
+
+## O barco do jogador não pode estar aqui por causa da TERRA (o cais ele sente pela física, em barco.gd).
+func bloqueado_terra(pos: Vector3) -> bool:
+    return altura_em(pos) > -CALADO
+
 func distancia_do_cais(pos: Vector3) -> float:
     if not tem_cais:
         return 1.0e9

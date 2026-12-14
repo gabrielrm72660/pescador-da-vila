@@ -328,7 +328,7 @@ func _fisica_passo(delta: float) -> void:
                     -frente * 2.8 - direita * 1.1]:
                 var atual: Vector3 = global_position + offset
                 var candidato: Vector3 = proximo + offset
-                if obstaculo.bloqueado(candidato) and not obstaculo.bloqueado(atual):
+                if _bloqueado_terra(candidato) and not _bloqueado_terra(atual):
                     bloqueou = true
                     break
         if bloqueou:
@@ -348,6 +348,8 @@ func _fisica_passo(delta: float) -> void:
         _deriva_lateral = lerpf(_deriva_lateral, 0.0, 1.0 - exp(-3.0 * delta))
         _acelerador_suave = move_toward(_acelerador_suave, 0.0, delta * 1.8)
 
+    if ativo:
+        _colidir_com_cais()
     _seguir_ondas(delta)
     if helice != null:                                        # a hélice gira com o motor
         helice.rotate_object_local(Vector3.BACK, velocidade / velocidade_maxima * 28.0 * delta)
@@ -486,12 +488,117 @@ func receber_batida(dv: Vector3, ponto: Vector3, intensidade: float, motivo: Str
             danificar(1.5 + 7.0 * clampf(intensidade, 0.0, 1.0), "barco")
             bateu_em_barco.emit(intensidade)
 
+func _bloqueado_terra(pos: Vector3) -> bool:
+    if obstaculo.has_method("bloqueado_terra"):
+        return obstaculo.bloqueado_terra(pos)
+    return obstaculo.bloqueado(pos)
+
+## v0.9.18: o cais tem corpo. Antes ele era só uma faixa proibida conferida em 5 pontos do casco ANTES do passo, e
+## nem o giro do leme nem um ponto que já estivesse dentro eram conferidos: girando colado ou com a corrente
+## empurrando, o casco entrava no cais e depois atravessava. Agora, depois de todo o movimento do passo, o contorno do
+## casco (12 pontos) e os cantos do cais são conferidos uns contra os outros; a parte que entrou é empurrada para
+## fora, a velocidade contra o cais rebate (pouco: madeira com defensas), a raspagem freia, a batida fora do centro
+## gira o barco e uma batida forte avaria o casco.
+const CONTORNO_CASCO := [                      # (x: boreste +, z: popa +) em metros, como PONTOS_CASCO
+    Vector2(0.0, -3.7), Vector2(-0.75, -3.0), Vector2(0.75, -3.0), Vector2(-1.15, -1.8), Vector2(1.15, -1.8),
+    Vector2(-1.25, 0.0), Vector2(1.25, 0.0), Vector2(-1.2, 1.8), Vector2(1.2, 1.8), Vector2(-1.05, 3.0),
+    Vector2(1.05, 3.0), Vector2(0.0, 3.35)]
+const RESTITUICAO_CAIS := 0.25
+
+## Meia-boca do casco (m) na altura z (popa +): afina na proa, como o contorno acima.
+func _meia_boca(z: float) -> float:
+    if z < -3.7 or z > 3.35:
+        return -1.0
+    if z < -1.8:
+        return 1.15 * (z + 3.7) / 1.9
+    return 1.25 if z < 1.8 else lerpf(1.2, 1.05, (z - 1.8) / 1.55)
+
+func _colidir_com_cais() -> void:
+    if obstaculo == null or not obstaculo.has_method("caixas_cais"):
+        return
+    var caixas: Array = obstaculo.caixas_cais(global_position, 20.0)
+    if caixas.is_empty():
+        return
+    var f3: Vector3 = -global_transform.basis.z
+    var d3: Vector3 = global_transform.basis.x
+    var f2 := Vector2(f3.x, f3.z).normalized()
+    var d2 := Vector2(d3.x, d3.z).normalized()
+    var c2 := Vector2(global_position.x, global_position.z)
+    var batida: float = 0.0
+    for _i in 3:
+        var pior: float = 0.0
+        var normal := Vector2.ZERO
+        var contato := Vector2.ZERO
+        for cx in caixas:
+            var eixo: Vector2 = cx.eixo
+            var lat := Vector2(-eixo.y, eixo.x)
+            # pontos do casco dentro do cais
+            for h in CONTORNO_CASCO:
+                var pw: Vector2 = c2 + d2 * h.x - f2 * h.y
+                var l: Vector2 = pw - cx.centro
+                var a: float = l.dot(eixo)
+                var b: float = l.dot(lat)
+                var fa: float = cx.meio_c - absf(a)
+                var fb: float = cx.meio_l - absf(b)
+                if fa > 0.0 and fb > 0.0:
+                    var prof: float = minf(fa, fb)
+                    if prof > pior:
+                        pior = prof
+                        normal = eixo * signf(a) if fa < fb else lat * signf(b)
+                        contato = pw
+            # cantos do cais dentro do casco (a quina do cais batendo no meio do costado)
+            for s in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+                var cw: Vector2 = cx.centro + eixo * cx.meio_c * s.x + lat * cx.meio_l * s.y
+                var local: Vector2 = cw - c2
+                var lx: float = local.dot(d2)
+                var lz: float = -local.dot(f2)
+                var mb: float = _meia_boca(lz)
+                if mb > 0.0 and absf(lx) < mb:
+                    var prof_lado: float = mb - absf(lx)
+                    var prof_ponta: float = minf(lz + 3.7, 3.35 - lz)
+                    var n_barco: Vector2
+                    var prof2: float
+                    if prof_lado <= prof_ponta:
+                        prof2 = prof_lado
+                        n_barco = -d2 * signf(lx)
+                    else:
+                        prof2 = prof_ponta
+                        n_barco = f2 if lz > 0.0 else -f2       # quina na popa: o barco vai para a frente; na proa, para trás
+                    if prof2 > pior:
+                        pior = prof2
+                        normal = n_barco
+                        contato = cw
+        if pior <= 0.0005:
+            break
+        c2 += normal * (pior + 0.01)
+        if _i == 0:
+            # velocidade do casco no plano: marcha (com o embalo da onda) e deriva de lado
+            var vel: Vector2 = f2 * (velocidade + surfe) + d2 * _deriva_lateral
+            var vn: float = vel.dot(normal)
+            if vn < 0.0:
+                batida = -vn
+                var impulso: Vector2 = -normal * vn * (1.0 + RESTITUICAO_CAIS)
+                vel += impulso
+                var vt: Vector2 = vel - normal * vel.dot(normal)
+                vel = normal * vel.dot(normal) + vt * 0.88                       # raspando no cais freia
+                surfe *= 0.3
+                velocidade = vel.dot(f2) - surfe
+                _deriva_lateral = clampf(vel.dot(d2), -2.5, 2.5)
+                var r: Vector2 = contato - c2
+                _giro_atual = clampf(_giro_atual + (r.y * impulso.x - r.x * impulso.y) * 0.18, -1.2, 1.2)
+    global_position.x = c2.x
+    global_position.z = c2.y
+    if batida > 1.0 and _recarga_batida <= 0.0:
+        _recarga_batida = 0.6
+        danificar(1.0 + 6.0 * clampf((batida - 1.0) / 4.0, 0.0, 1.0), "costa")
+        encalhou.emit()
+
 ## Correção de posição da batida (separação dos cascos); não deixa a batida empurrar o barco para a terra.
 func afastar(corrigir: Vector3) -> void:
     corrigir.y = 0.0
     if obstaculo != null:
         for offset in [Vector3.ZERO, -global_transform.basis.z * 3.6, global_transform.basis.z * 2.8]:
-            if obstaculo.bloqueado(global_position + corrigir + offset):
+            if _bloqueado_terra(global_position + corrigir + offset):
                 return
     global_position += corrigir
 

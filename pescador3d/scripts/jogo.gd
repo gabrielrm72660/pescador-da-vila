@@ -713,6 +713,21 @@ func bloqueado(pos: Vector3) -> bool:
             return true
     return recifes.bloqueado(pos) if recifes != null else false
 
+## v0.9.18: terra e recifes, sem o cais (o cais o barco sente pela física, em barco.gd)
+func bloqueado_terra(pos: Vector3) -> bool:
+    for i in ilhas:
+        if i.bloqueado_terra(pos):
+            return true
+    return recifes.bloqueado(pos) if recifes != null else false
+
+## v0.9.18: as caixas dos cais a menos de "raio" m do barco (scripts/ilha.gd caixas_cais)
+func caixas_cais(pos: Vector3, raio: float) -> Array:
+    var lista: Array = []
+    for i in ilhas:
+        if i.tem_cais and Vector2(pos.x - i.cais_ponta.x, pos.z - i.cais_ponta.z).length() < Ilha.COMPRIMENTO_CAIS + raio:
+            lista.append_array(i.caixas_cais())
+    return lista
+
 ## Altura do chão (m) neste ponto, olhando todas as ilhas. Negativa = fundo do mar.
 func altura_terra(pos: Vector3) -> float:
     var h := -99.0
