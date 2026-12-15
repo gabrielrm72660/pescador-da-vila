@@ -66,6 +66,7 @@ var capturas: Array:            # os peixes a bordo: {especie, peso, x, y, rot}
         return porao.itens if porao != null else []
 var _peso: float = 0.0
 var graficos: Node = null        # scripts/opcoes_graficas.gd (Opções > Gráficos mexe nele)
+var _botoes_claroes: Array = []     # TESTE (14/12): Opções > Gráficos > Clarões dos raios
 var paginas: Dictionary = {}     # nome -> VBoxContainer
 var pagina_atual := "principal"
 ## v0.9.8: tela de créditos ([o quê, quem]). Tudo do jogo foi feito para ele: sons e músicas sintetizados em
@@ -485,7 +486,7 @@ func _atualizar_cabecalho() -> void:
             subtitulo_menu.text = T.t("Clique numa ação e aperte o botão novo no controle. B volta e Start abre o menu (fixos).") if _aba_controles == "controle" else T.t("Clique numa ação e aperte a tecla nova. Esc cancela.")
         "graficos":
             titulo_menu.text = T.t("GRÁFICOS")
-            subtitulo_menu.text = T.t("Qualidade e desempenho (o mesmo do F10).") if ModoDev.ligado() else T.t("Qualidade e desempenho.")
+            subtitulo_menu.text = T.t("Qualidade e desempenho.")
 
 ## ESC dentro de uma subpágina volta um nível (em vez de fechar a pausa).
 func _unhandled_input(event: InputEvent) -> void:
@@ -566,6 +567,17 @@ func _construir_graficos(pag: VBoxContainer) -> void:
         _t(bj, ["Janela", "Tela cheia  (Alt+Enter)"][i], _graf.bind("tela", i))
         fila_j.add_child(bj)
         _botoes_tela.append(bj)
+    # TESTE (14/12): clarões dos raios (fotossensibilidade: no máximo 3 clarões por segundo nos Normais)
+    pag.add_child(_t(_nova_label("", 22, COR_SECAO, false, true), "CLARÕES DOS RAIOS"))
+    var fila_c := HBoxContainer.new()
+    fila_c.add_theme_constant_override("separation", 8)
+    pag.add_child(fila_c)
+    for i in 3:
+        var bc := _botao_aq("", "mar", 70.0 + float(i), Aq.CREME, 19, Vector2(140, 42))
+        bc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        _t(bc, ["Normais", "Suaves", "Desligados"][i], _graf.bind("claroes", i))
+        fila_c.add_child(bc)
+        _botoes_claroes.append(bc)
     _botao_auto = _botao_aq("", "mar", 45.0, Aq.CREME, 19, Vector2(440, 40))
     _botao_auto.pressed.connect(_graf.bind("auto", 0))
     pag.add_child(_botao_auto)
@@ -593,11 +605,13 @@ func _construir_graficos(pag: VBoxContainer) -> void:
     # v0.9.16: painel Cinema, teste de GPU e registro de quedas são ferramentas de ajuste, só em português: no jogo
     # lançado ficam escondidos (modo de teste: scripts/modo_dev.gd). O que o jogador precisa está traduzido acima.
     var dev: bool = ModoDev.ligado()
-    var b_avancado := _t(_botao_aq("", "ocre", 58.0, Aq.CREME, 24, Vector2(440, 48)), "AVANÇADO  (luz, névoa, reflexos, pintura)  [F11]", _graf.bind("avancado", 0))
+    # TESTE (15/12): o antigo F11 virou este botão, para todo mundo, com o painel traduzido (cinema.gd)
+    var b_avancado := _t(_botao_aq("", "ocre", 58.0, Aq.CREME, 24, Vector2(440, 48)), "OPÇÕES AVANÇADAS  (luz, névoa, reflexos, pintura)", _graf.bind("avancado", 0))
     var b_bancada := _t(_botao_aq("", "mar", 59.0, Aq.CREME, 18, Vector2(440, 38)), "Teste de desempenho da GPU (≈2 min)  [F2]", _graf.bind("bancada", 0))
     # v0.9.6: as quedas abaixo de 30 FPS ficam anotadas em desempenho.txt (scripts/desempenho.gd)
     var b_registro := _t(_botao_aq("", "mar", 57.0, Aq.CREME, 18, Vector2(440, 38)), "Abrir registro de quedas de FPS", _graf.bind("registro", 0))
-    for b in [b_avancado, b_bancada, b_registro]:
+    pag.add_child(b_avancado)
+    for b in [b_bancada, b_registro]:
         b.visible = dev
         pag.add_child(b)
 
@@ -610,6 +624,7 @@ func _graf(o_que: String, n: int) -> void:
         "fps": graficos.definir_limite_fps(n)
         "vsync": graficos.definir_vsync(not graficos.vsync)
         "fsr": graficos.definir_fsr(n)
+        "claroes": graficos.definir_claroes(n)
         "placa": graficos.escolher_pela_placa()
         "registro":
             var arq: String = ProjectSettings.globalize_path("user://desempenho.txt")
@@ -638,6 +653,8 @@ func _atualizar_graficos() -> void:
         _botoes_fps[i].marcar(i == int(graficos.fps_indice))
     for i in _botoes_tela.size():
         _botoes_tela[i].marcar(i == (1 if graficos.tela_cheia else 0))
+    for i in _botoes_claroes.size():
+        _botoes_claroes[i].marcar(i == int(graficos.claroes))
     _dica_graficos.text = T.t(graficos.texto_dica())
     var fplus: bool = graficos.e_forward_plus()
     for i in _botoes_fsr.size():

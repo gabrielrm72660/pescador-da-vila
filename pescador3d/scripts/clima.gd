@@ -52,6 +52,9 @@ const NASCER := 5.4                  # hora em que o sol aponta no horizonte
 const POR := 18.9                    # e em que ele some
 
 var hora: float = HORA_INICIAL
+## TESTE (cabine): dentro da cabine a câmera está colada no barco (por fora ela fica ~15 m atrás); a névoa é medida
+## da câmera, então ali ela precisa ser mais densa para a bruma parecer a mesma.
+var fator_camera: float = 1.0
 var correndo: bool = false           # o tempo só passa navegando (não no menu, na pausa nem no cais)
 var _ceu: WorldEnvironment
 var _sol: DirectionalLight3D
@@ -80,6 +83,27 @@ var dias: int = 0                    # quantas meias-noites já passaram (salvo 
 var bruma: float = 0.0               # 0..1: quanto a bruma já fechou (sobe e desce em ~12 s)
 var bruma_local: float = 1.0         # 0..1: quão longe de luz e terra o barco está (quem calcula é scripts/jogo.gd)
 var _bruma_ativa: bool = false
+
+## TESTE (14/12): clarão dos raios (scripts/tempestade.gd). O céu e a neblina acendem junto: a bruma "pisca" por dentro.
+## atualizar() roda 5 vezes por segundo e regrava o ambiente; os valores de base ficam guardados e o clarão vai por cima.
+var clarao: float = 0.0
+var _clarao_dir: Vector3 = Vector3.FORWARD
+var _base_nevoa_luz: float = 1.0
+var _base_nevoa_cor: Color = Color.WHITE
+var _base_ambiente: float = 1.0
+
+func aplicar_clarao(b: float, dir: Vector3) -> void:
+    clarao = b
+    _clarao_dir = dir
+    if _ceu == null:
+        return
+    var env := _ceu.environment
+    env.fog_light_energy = _base_nevoa_luz + 1.7 * b
+    env.fog_light_color = _base_nevoa_cor.lerp(Color(0.72, 0.80, 1.0), clampf(b, 0.0, 1.0) * 0.6)
+    env.ambient_light_energy = _base_ambiente * (1.0 + 0.9 * b)
+    if _mat_ceu != null:
+        _mat_ceu.set_shader_parameter("clarao", b)
+        _mat_ceu.set_shader_parameter("dir_clarao", dir)
 
 func configurar(ceu: WorldEnvironment, sol: DirectionalLight3D, oceano: MeshInstance3D) -> void:
     _ceu = ceu
@@ -141,6 +165,13 @@ func _chuva_alvo() -> float:
 
 ## A noite que está valendo (a que começou às 19h do dia anterior, se já passou da meia-noite) é de bruma?
 var bruma_mansa: bool = false      # v0.7.0: final "luz": a bruma vira neblina comum (mais rala, sem fantasmas)
+
+## TESTE (cabine): quanto chove (0 a 1), para as gotas no vidro e o limpador
+func chuva_intensidade() -> float:
+    if _chuva == null or not _chuva.emitting:
+        return 0.0
+    var forte: bool = modo_clima == 4 or (_oceano != null and float(_oceano.tempestade_nivel) > 0.35)
+    return 1.0 if forte else 0.6
 
 func noite_de_bruma() -> bool:
     var d: int = dias if hora >= 12.0 else dias - 1
@@ -295,11 +326,16 @@ func atualizar() -> void:
         cor_nevoa = cor_nevoa.lerp(Color(0.66, 0.71, 0.72), bruma * (1.0 - noite()) * 0.8)
         nevoa_ceu = lerpf(nevoa_ceu, 1.0, bruma * 0.7)
     env.fog_light_color = cor_nevoa
-    env.fog_density = densidade
+    env.fog_density = densidade * fator_camera
     env.fog_sky_affect = nevoa_ceu
     # na bruma a névoa tem cor própria (leitosa) em vez de herdar o céu escuro: menos perspectiva aérea, mais luz na névoa
     env.fog_aerial_perspective = lerpf(0.6, 0.12, bruma)
     env.fog_light_energy = lerpf(0.9, 1.45, bruma * noite())
+    _base_nevoa_luz = env.fog_light_energy
+    _base_nevoa_cor = env.fog_light_color
+    _base_ambiente = env.ambient_light_energy
+    if clarao > 0.0:
+        aplicar_clarao(clarao, _clarao_dir)
     # o sol cruza o céu do nascer ao pôr; fora disso quem ilumina é a lua, parada no alto
     var forca := 1.0
     if hora > NASCER and hora < POR:

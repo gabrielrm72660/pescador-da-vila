@@ -1,4 +1,5 @@
 extends MeshInstance3D
+const ModelosTripo = preload("res://scripts/modelos_tripo.gd")
 ## Mar v0.3.14. Ondas GPU/CPU sincronizadas, deriva, impacto de proa e esteira adaptativa.
 ## ATENCAO: onda() e a mesma funcao do shader oceano_pintado.gdshader.
 ## Malha mais densa (~6,7 m): ondas geometricas com comprimentos de ~43 a 85 m.
@@ -83,6 +84,11 @@ func definir_qualidade(q: int) -> void:
     q = clampi(q, 0, CELULA_FINA.size() - 1)
     if _material != null:
         _material.set_shader_parameter("chuva_detalhe", 0.0 if q == 0 else 1.0)    # v0.9.11
+        _material.set_shader_parameter("transparencia", 1.0 if q >= 2 else 0.0)  # TESTE: água clara no raso (Alta, Ultra)
+    # TESTE: o que fica embaixo d'água (placas e corais do Tripo) só se vê com a água clara: nas outras, não desenha
+    ModelosTripo.agua_clara = q >= 2
+    if is_inside_tree():
+        get_tree().call_group(ModelosTripo.GRUPO_SUBMERSO, "set_visible", q >= 2)
     if _malha_q == q and mesh is ArrayMesh:
         return
     _malha_q = q
@@ -161,21 +167,33 @@ static func onda(p: Vector2, t: float, vento: Vector2, forca: float) -> float:
     var w: Vector2 = vento.normalized()
     var cruz: Vector2 = Vector2(-w.y, w.x)
     var rumo_swell: Vector2 = (w * 0.75 + cruz * 0.25).normalized()
-    var grupo: float = 0.78 + 0.22 * sin(p.dot(w * 0.012) - t * 0.17)
-    var longo: float = 0.60 * sin(p.dot(rumo_swell * 0.100) - t * 0.79) \
-                     + 0.32 * sin(p.dot(Vector2(-0.047, 0.076)) - t * 0.59 + 1.7)
-    var marola: float = (0.08 + 0.18 * forca) * sin(p.dot(w * 0.145) - t * 1.38)
-    var cruzada: float = 0.13 * sin(p.dot(cruz * 0.11 + w * 0.05) - t * 1.11 + 0.8)
-    var swell_transversal: float = 0.12 * forca * sin(p.dot(cruz * 0.062 + w * 0.014) - t * 0.54 + 2.3)
-    var tormenta: float = vaga * sin(p.dot(w * K_VAGA) - t * 0.52 + 0.4)
+    var grupo: float = 0.78 + 0.22 * sin(p.dot(w * 0.012) - t * 0.060)
+    var longo: float = 0.60 * sin(p.dot(rumo_swell * 0.100) - t * 0.9905) \
+                     + 0.32 * sin(p.dot(Vector2(-0.047, 0.076)) - t * 0.9363 + 1.7)
+    var marola: float = (0.08 + 0.18 * forca) * sin(p.dot(w * 0.145) - t * 1.1927)
+    var cruzada: float = 0.13 * sin(p.dot(cruz * 0.11 + w * 0.05) - t * 1.0887 + 0.8)
+    var swell_transversal: float = 0.12 * forca * sin(p.dot(cruz * 0.062 + w * 0.014) - t * 0.7897 + 2.3)
+    var tormenta: float = vaga * sin(p.dot(w * K_VAGA) - t * 0.7346 + 0.4)
     return grupo * longo + marola + cruzada + swell_transversal + tormenta
 
 ## Mesmo envelope usado no shader; a diferença é calculada no ponto do mundo,
 ## e não apenas na posição do barco, evitando a malha mover toda por igual.
 func configurar_costas(ilhas: Array) -> void:
     _costas.clear()
+    _portos.clear()
     for i in ilhas:
         _costas.append({"centro": Vector2(i.centro.x, i.centro.z), "raio": float(i.raio)})
+        # TESTE: porto abrigado em volta do cais (ondas e correntes fracas para atracar sem bater nem ir para o raso)
+        if i.tem_cais and i.cais_inicio.distance_squared_to(i.cais_ponta) > 0.01:
+            var a := Vector2(i.cais_inicio.x, i.cais_inicio.z)
+            var b := Vector2(i.cais_ponta.x, i.cais_ponta.z)
+            _portos.append(Vector3(b.x, b.y, 0.0) + Vector3((a - b).x, (a - b).y, 0.0) * 0.25 + Vector3(0.0, 0.0, 70.0))
+    if _material != null:
+        var pp: Array = []
+        for j in 6:
+            pp.append(_portos[j] if j < _portos.size() else Vector3(1000000.0, 1000000.0, 1.0))
+        _material.set_shader_parameter("portos", pp)
+        _material.set_shader_parameter("n_portos", mini(6, _portos.size()))
     if _material != null:
         var arr := PackedVector3Array()                      # v0.5.8: até 12 ilhas (x, z, raio); antes eram 3
         for j in 12:
@@ -185,6 +203,25 @@ func configurar_costas(ilhas: Array) -> void:
                 arr.append(Vector3(1000000.0, 1000000.0, 0.0))
         _material.set_shader_parameter("ilhas_mar", arr)
         _material.set_shader_parameter("n_ilhas_mar", mini(12, _costas.size()))
+    # TESTE: canais de corrente de retorno (sempre os mesmos para cada ilha)
+    _retornos.clear()
+    var sorteio := RandomNumberGenerator.new()
+    for j in mini(12, _costas.size()):
+        sorteio.seed = 7919 * (j + 1) + 13
+        var quantos: int = 2 if sorteio.randf() < 0.5 else 3
+        var a0: float = sorteio.randf() * TAU
+        for m in quantos:
+            if _retornos.size() >= 24:
+                break
+            var ang: float = a0 + TAU * float(m) / float(quantos) + sorteio.randf_range(-0.5, 0.5)
+            var c: Vector2 = _costas[j].centro
+            _retornos.append(Vector4(c.x, c.y, cos(ang), sin(ang)))
+    if _material != null:
+        var rr: Array = []
+        for j in 24:
+            rr.append(_retornos[j] if j < _retornos.size() else Vector4(1000000.0, 1000000.0, 1.0, 0.0))
+        _material.set_shader_parameter("retornos", rr)
+        _material.set_shader_parameter("n_retornos", _retornos.size())
 
 ## v0.9.11: recifes e bancos (scripts/recifes.gd LOCAIS) clareiam a água por cima, no próprio shader do mar.
 func configurar_recifes(locais: Array) -> void:
@@ -200,6 +237,150 @@ func configurar_recifes(locais: Array) -> void:
             arr.append(Vector4(1000000.0, 1000000.0, 1.0, 0.0))
     _material.set_shader_parameter("recifes_mar", arr)
     _material.set_shader_parameter("n_recifes", mini(8, locais.size()))
+
+# ===== TESTE do estudo "Física da Superfície do Mar" (dez/2026): gêmeo das funções novas do shader =====
+const GRAV := 9.81
+const K_COSTA := 0.08
+const DECLIVE := 0.06
+const D_MIN := 15.0
+const AMP_COSTA := 0.38
+var _fundo := PackedByteArray()
+var _fundo_n: int = 0
+var _fundo_centro := Vector2.ZERO
+var _fundo_lado: float = 0.0
+var _faixa := Vector2(-12.0, 4.0)
+var _retornos: Array = []      # Vector4(x, z do centro da ilha, dx, dz rumo ao mar)
+var _portos: Array = []        # Vector3(x, z, raio): porto abrigado (igual a portos[] do shader)
+
+## 1 = mar aberto; perto do cais cai para 0 (igual a abrigo_porto() do shader)
+func abrigo_porto(p: Vector2) -> float:
+    var a: float = 1.0
+    for i in mini(6, _portos.size()):
+        var r: float = _portos[i].z
+        a = minf(a, smoothstep(r * 0.55, r, p.distance_to(Vector2(_portos[i].x, _portos[i].y))))
+    return a
+
+## Recebe de Ilha.ligar_todas_ao_mar o mesmo mapa de fundo que vai para o shader (tex_costa).
+func definir_fundo(dados: PackedByteArray, n: int, centro: Vector2, lado: float, faixa: Vector2) -> void:
+    _fundo = dados
+    _fundo_n = n
+    _fundo_centro = centro
+    _fundo_lado = lado
+    _faixa = faixa
+
+## Fundo em metros (positivo = água). Leitura bilinear igual à da placa de vídeo (filter_linear, borda presa).
+func profundidade(p: Vector2, d: float) -> float:
+    if _fundo_n > 0 and _fundo_lado > 0.0:
+        var uv: Vector2 = (p - _fundo_centro) / _fundo_lado + Vector2(0.5, 0.5)
+        if uv.x > 0.0 and uv.x < 1.0 and uv.y > 0.0 and uv.y < 1.0:
+            var x: float = uv.x * _fundo_n - 0.5
+            var y: float = uv.y * _fundo_n - 0.5
+            var fx: float = x - floorf(x)
+            var fy: float = y - floorf(y)
+            var i0: int = clampi(floori(x), 0, _fundo_n - 1)
+            var i1: int = clampi(floori(x) + 1, 0, _fundo_n - 1)
+            var j0: int = clampi(floori(y), 0, _fundo_n - 1)
+            var j1: int = clampi(floori(y) + 1, 0, _fundo_n - 1)
+            var a: float = lerpf(_fundo[j0 * _fundo_n + i0], _fundo[j0 * _fundo_n + i1], fx)
+            var b: float = lerpf(_fundo[j1 * _fundo_n + i0], _fundo[j1 * _fundo_n + i1], fx)
+            var v: float = lerpf(a, b, fy) / 255.0
+            if v > 0.0005:
+                return -lerpf(_faixa.x, _faixa.y, v)
+    return 12.0 + 0.25 * maxf(d - 40.0, 0.0)
+
+static func fase_costa(d: float) -> float:
+    var om: float = sqrt(GRAV * K_COSTA)
+    var st: float = 1.0 / (DECLIVE * K_COSTA)
+    var dd: float = maxf(d, D_MIN)
+    var phi: float
+    if dd < st:
+        phi = 2.0 * om * sqrt(dd / (GRAV * DECLIVE))
+    else:
+        phi = 2.0 * om * sqrt(st / (GRAV * DECLIVE)) + K_COSTA * (dd - st)
+    if d < D_MIN:
+        phi -= (D_MIN - d) * om / sqrt(GRAV * DECLIVE * D_MIN)
+    return phi
+
+## (distância até a costa aproximada, direção x e z da ilha para o ponto) — igual a ilha_perto() do shader.
+func ilha_perto(p: Vector2) -> Vector3:
+    var d: float = 99999.0
+    var r := Vector2(1.0, 0.0)
+    for i in mini(12, _costas.size()):
+        var v: Vector2 = p - _costas[i].centro
+        var l: float = v.length()
+        var di: float = l - float(_costas[i].raio)
+        if di < d:
+            d = di
+            r = v / maxf(l, 0.001)
+    return Vector3(d, r.x, r.y)
+
+func corrente_retorno(p: Vector2, d: float) -> float:
+    var banda: float = (1.0 - smoothstep(70.0, 150.0, d)) * smoothstep(-25.0, -5.0, d)
+    if banda <= 0.0:
+        return 0.0
+    var w: float = 0.0
+    for rr in _retornos:
+        var v: Vector2 = p - Vector2(rr.x, rr.y)
+        var lateral: float = absf(v.x * rr.w - v.y * rr.z)
+        var abre: float = 9.0 + 0.08 * maxf(d, 0.0)
+        if v.x * rr.z + v.y * rr.w >= 0.0:
+            w = maxf(w, exp(-(lateral * lateral) / (abre * abre)))
+    return w * banda
+
+## Lado exposto à ondulação recebe as ondas; o de trás fica abrigado (igual ao shader).
+func _exposicao(r: Vector2) -> float:
+    var vw: Vector2 = direcao_vento.normalized()
+    var sw: Vector2 = (vw * 0.75 + Vector2(-vw.y, vw.x) * 0.25).normalized()
+    return (0.30 + 0.70 * smoothstep(-0.3, 0.8, -sw.dot(r))) * (0.75 + 0.25 * sin(atan2(r.y, r.x) * 2.0 + 0.9))
+
+## Onda costeira (igual a trem_costeiro() do shader). Devolve (dx, dz, y, Q·sen); quebra = arrebentação 0..1.
+func trem_costeiro(p: Vector2, t: float, ip: Vector3, hr: float, abr: float = 1.0) -> Vector4:
+    var d: float = ip.x
+    var r := Vector2(ip.y, ip.z)
+    var wc: float = 1.0 - smoothstep(90.0, 240.0, d)
+    if wc <= 0.0:
+        return Vector4.ZERO
+    var exposto: float = _exposicao(r)
+    var rip: float = corrente_retorno(p, d)
+    var om: float = sqrt(GRAV * K_COSTA)
+    var dd: float = maxf(d, D_MIN)
+    var st: float = 1.0 / (DECLIVE * K_COSTA)
+    var k: float = om / sqrt(GRAV * DECLIVE * dd) if dd < st else K_COSTA
+    var fase: float = fase_costa(d) + om * t + 1.3 * sin(atan2(r.y, r.x) * 3.0)
+    var shoal: float = clampf(pow(maxf(tanh(k * DECLIVE * dd), 0.01), -0.25), 1.0, 1.35)
+    var A0: float = _altura * AMP_COSTA * wc * exposto * shoal * (1.0 - 0.55 * rip) * lerpf(0.2, 1.0, abr)
+    var limite: float = 0.39 * maxf(hr, 0.0)
+    var A: float = minf(A0, limite) * smoothstep(0.25, 3.2, hr)
+    var s: float = minf(picos * A * k, 0.8)
+    var ph: float = -fase
+    var dxz: Vector2 = -r * (s / k) * cos(ph)
+    return Vector4(dxz.x, dxz.y, A * sin(ph), s * sin(ph))
+
+## A água inteira num ponto de repouso p0: (dx, dz, altura, compressão). Igual ao vertex() do shader.
+func amostra(p0: Vector2, t: float) -> Vector4:
+    var ip: Vector3 = ilha_perto(p0)
+    var hr: float = profundidade(p0, ip.x)
+    var calma: float = smoothstep(0.25, 3.2, hr)
+    var abr: float = abrigo_porto(p0)
+    var A: float = _altura * fator_onda_em(Vector3(p0.x, 0.0, p0.y)) * calma * lerpf(0.5, 1.0, abr)
+    var g: Vector3 = gerstner(p0, t, direcao_vento, agitacao, A, picos)
+    var c: Vector4 = trem_costeiro(p0, t, ip, hr, abr)
+    var y: float = onda(p0, t, direcao_vento, agitacao) * A + c.z
+    return Vector4(g.x + c.x, g.y + c.y, y, g.z - c.w)
+
+## Arrebentação no ponto (0 a 1) — para sons ou efeitos de praia.
+func arrebentacao_em(pos: Vector3) -> float:
+    var p0: Vector2 = _repouso(Vector2(pos.x, pos.z), fase_ondas)
+    var ip: Vector3 = ilha_perto(p0)
+    var hr: float = profundidade(p0, ip.x)
+    var wc: float = 1.0 - smoothstep(90.0, 240.0, ip.x)
+    if wc <= 0.0 or hr < 0.05:
+        return 0.0
+    var dd: float = maxf(ip.x, D_MIN)
+    var k: float = sqrt(GRAV * K_COSTA) / sqrt(GRAV * DECLIVE * dd) if dd < 1.0 / (DECLIVE * K_COSTA) else K_COSTA
+    var shoal: float = clampf(pow(maxf(tanh(k * DECLIVE * dd), 0.01), -0.25), 1.0, 1.35)
+    var A0: float = _altura * AMP_COSTA * wc * _exposicao(Vector2(ip.y, ip.z)) * shoal * (1.0 - 0.55 * corrente_retorno(p0, ip.x)) * lerpf(0.2, 1.0, abrigo_porto(p0))
+    return clampf((A0 - 0.39 * hr) / maxf(A0, 0.001), 0.0, 1.0) * wc
 
 func distancia_costeira(pos: Vector3) -> float:
     var menor: float = 99999.0
@@ -220,7 +401,7 @@ static func gerstner(p: Vector2, t: float, vento: Vector2, forca: float, A: floa
     var w: Vector2 = vento.normalized()
     var cruz: Vector2 = Vector2(-w.y, w.x)
     var swell: Vector2 = (w * 0.75 + cruz * 0.25).normalized()
-    var grupo: float = 0.78 + 0.22 * sin(p.dot(w * 0.012) - t * 0.17)
+    var grupo: float = 0.78 + 0.22 * sin(p.dot(w * 0.012) - t * 0.060)
     var v1: Vector2 = swell * 0.100
     var v2: Vector2 = Vector2(-0.047, 0.076)
     var v3: Vector2 = w * 0.145
@@ -236,13 +417,13 @@ static func gerstner(p: Vector2, t: float, vento: Vector2, forca: float, A: floa
     var l3: float = 0.145
     var l4: float = v4.length()
     var l5: float = v5.length()
-    var f1: float = p.dot(v1) - t * 0.79
-    var f2: float = p.dot(v2) - t * 0.59 + 1.7
-    var f3: float = p.dot(v3) - t * 1.38
-    var f4: float = p.dot(v4) - t * 1.11 + 0.8
-    var f5: float = p.dot(v5) - t * 0.54 + 2.3
+    var f1: float = p.dot(v1) - t * 0.9905
+    var f2: float = p.dot(v2) - t * 0.9363 + 1.7
+    var f3: float = p.dot(v3) - t * 1.1927
+    var f4: float = p.dot(v4) - t * 1.0887 + 0.8
+    var f5: float = p.dot(v5) - t * 0.7897 + 2.3
     var a6: float = vaga
-    var f6: float = p.dot(w * K_VAGA) - t * 0.52 + 0.4
+    var f6: float = p.dot(w * K_VAGA) - t * 0.7346 + 0.4
     var ingreme: float = A * (a1 * l1 + a2 * l2 + a3 * l3 + a4 * l4 + a5 * l5 + a6 * K_VAGA)
     var q: float = q_base * minf(1.0, 0.85 / maxf(q_base * ingreme, 0.0001))
     var d: Vector2 = a1 * swell * cos(f1) + a2 * (v2 / l2) * cos(f2) + a3 * w * cos(f3) + a4 * (v4 / l4) * cos(f4) + a5 * (v5 / l5) * cos(f5) + a6 * w * cos(f6)
@@ -253,28 +434,25 @@ static func gerstner(p: Vector2, t: float, vento: Vector2, forca: float, A: floa
 func _repouso(xz: Vector2, t: float) -> Vector2:
     var p0: Vector2 = xz
     for i in 3:
-        var A: float = _altura * fator_onda_em(Vector3(p0.x, 0.0, p0.y))
-        var g: Vector3 = gerstner(p0, t, direcao_vento, agitacao, A, picos)
+        var g: Vector4 = amostra(p0, t)
         p0 = xz - Vector2(g.x, g.y)
     return p0
 
 func altura_em(pos: Vector3) -> float:
     var p0: Vector2 = _repouso(Vector2(pos.x, pos.z), fase_ondas)
-    return onda(p0, fase_ondas, direcao_vento, agitacao) * _altura * fator_onda_em(Vector3(p0.x, 0.0, p0.y))
+    return amostra(p0, fase_ondas).z
 
 ## Compressão da crista no ponto (1 = calmo; < 0,3 = crista apertada, quase quebrando). Usada pelo barco e pela tempestade.
 func compressao_em(pos: Vector3) -> float:
     var p0: Vector2 = _repouso(Vector2(pos.x, pos.z), fase_ondas)
-    var A: float = _altura * fator_onda_em(Vector3(p0.x, 0.0, p0.y))
-    return gerstner(p0, fase_ondas, direcao_vento, agitacao, A, picos).z
+    return amostra(p0, fase_ondas).w
 
 ## Velocidade horizontal da água na superfície (m/s): o vai e vem da onda. Na crista ela anda com a onda, na cava contra.
 func velocidade_agua_em(pos: Vector3) -> Vector3:
     var p0: Vector2 = _repouso(Vector2(pos.x, pos.z), fase_ondas)
-    var A: float = _altura * fator_onda_em(Vector3(p0.x, 0.0, p0.y))
     var intervalo: float = 0.09
-    var g1: Vector3 = gerstner(p0, fase_ondas + intervalo * _velocidade, direcao_vento, agitacao, A, picos)
-    var g0: Vector3 = gerstner(p0, fase_ondas - intervalo * _velocidade, direcao_vento, agitacao, A, picos)
+    var g1: Vector4 = amostra(p0, fase_ondas + intervalo * _velocidade)
+    var g0: Vector4 = amostra(p0, fase_ondas - intervalo * _velocidade)
     return Vector3(g1.x - g0.x, 0.0, g1.y - g0.y) / (intervalo * 2.0)
 
 ## Taxa vertical da superfície em metros/s. Mesmo campo temporal do shader.
@@ -288,16 +466,33 @@ func velocidade_vertical_em(pos: Vector3) -> float:
 
 func altura_no_tempo(xz: Vector2, t: float) -> float:
     var p0: Vector2 = _repouso(xz, t)
-    return onda(p0, t, direcao_vento, agitacao) * _altura * fator_onda_em(Vector3(p0.x, 0.0, p0.y))
+    return amostra(p0, t).z
 
 func intensidade_em(pos: Vector3) -> float:
     return clampf(agitacao * fator_onda_em(pos) / FORCA_ALTO_MAR, 0.0, 1.0)
 
 ## Corrente suave: age no deslocamento, nao aumenta os nos mostrados no velocimetro.
+## TESTE: correntes do estudo — deriva de Stokes (na direção da ondulação) + Ekman (45° à esquerda do vento, Hemisfério
+## Sul) + litorânea (paralela à praia onde a onda chega torta) + retorno (jato estreito da praia para o mar).
+## Igual a corrente_mar() do shader, que faz as marolas andarem com ela.
 func corrente_em(pos: Vector3) -> Vector3:
-    var desvio: float = 0.13 * sin(pos.x * 0.003 + pos.z * 0.004 + tempo * 0.013)
-    var rumo: Vector2 = direcao_vento.rotated(desvio)
-    return Vector3(rumo.x, 0.0, rumo.y) * (0.015 + 0.13 * agitacao) * clampf(fator_onda_em(pos), 0.2, 1.2)
+    var p := Vector2(pos.x, pos.z)
+    var w: Vector2 = direcao_vento.normalized()
+    var cruz := Vector2(-w.y, w.x)
+    var swell: Vector2 = (w * 0.75 + cruz * 0.25).normalized()
+    var v: Vector2 = swell * (0.03 + 0.20 * pow(agitacao, 1.5))
+    v += (w + Vector2(w.y, -w.x)).normalized() * (0.02 + 0.10 * agitacao)
+    var ip: Vector3 = ilha_perto(p)
+    var d: float = ip.x
+    var r := Vector2(ip.y, ip.z)
+    var tg := Vector2(-r.y, r.x)
+    var cos_t: float = maxf(-swell.dot(r), 0.0)
+    var sin_t: float = swell.dot(tg)
+    var hr: float = profundidade(p, d)
+    v += tg * 2.0 * sin_t * cos_t * (0.15 + 0.45 * agitacao) * (1.0 - smoothstep(2.5, 7.0, hr)) * smoothstep(0.0, 0.4, hr)   # zona de surfe
+    v += r * corrente_retorno(p, d) * (0.45 + 0.90 * agitacao)
+    v *= lerpf(0.1, 1.0, abrigo_porto(p))
+    return Vector3(v.x, 0.0, v.y)
 
 func intensidade() -> float:
     return intensidade_em(barco.global_position) if barco != null else agitacao
@@ -379,7 +574,7 @@ func _atualizar_uniformes() -> void:
     # água de vários metros e encobria até a cabine do barco.
     # Mantemos o contraste entre costa e oceano, mas com swell navegável.
     _altura = 0.28 + 1.52 * pow(agitacao, 1.23)
-    _velocidade = lerpf(0.63, 1.05, agitacao)
+    _velocidade = 1.0      # TESTE: dispersão física (fase_ondas em segundos)
     if _material == null:
         return
     picos = lerpf(0.85, 1.45, agitacao)          # v0.9.0: mar agitado = cristas mais pontudas
@@ -417,8 +612,8 @@ func _process(delta: float) -> void:
     # A tempestade sobrepõe-se ao perfil automático ou manual e decai suavemente.
     alvo = maxf(alvo, lerpf(alvo, 0.99, tempestade_nivel))
     agitacao = lerpf(agitacao, alvo, 1.0 - exp(-0.55 * delta))
-    var passo: float = delta * lerpf(0.63, 1.05, agitacao)
-    fase_ondas += passo      # mesma velocidade que _atualizar_uniformes() usa
+    var passo: float = delta * lerpf(0.63, 1.05, agitacao)      # só para as texturas que deslizam
+    fase_ondas += delta      # TESTE: ω = √(g·k) nas ondas: a fase anda no tempo real
     direcao_vento = Vector2(cos(-0.57 + tempo * 0.00042), sin(-0.57 + tempo * 0.00042))
     # v0.7.9: o relevo desliza com a velocidade de AGORA (somado aos poucos); as texturas repetem a cada 1,0 de UV
     var cruz := Vector2(-direcao_vento.y, direcao_vento.x)

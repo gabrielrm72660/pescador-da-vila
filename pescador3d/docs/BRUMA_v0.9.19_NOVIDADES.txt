@@ -1,0 +1,202 @@
+BRUMA v0.9.19 — NOVIDADES (15/12/2026)
+A linha de teste do mar ("teste do mar", versões 1 a 19) virou a versão principal. Base: v0.9.18.
+Tudo o que entrou, na ordem em que foi feito. O barco do Tripo (BRUMA_BARCO=tripo) ficou de fora do repositório: o
+barco oficial é o antigo refeito.
+
+O QUE ENTROU
+1. Dispersão de verdade em mar aberto (ω² = g·k): cada onda anda na velocidade que o comprimento dela pede. Ondas longas
+   ficam mais rápidas que as curtas, e o mar inteiro anda no tempo real. Antes a velocidade era escolhida à mão e corria
+   a 63–105% do tempo.
+2. Ondas chegando à costa (seção 2.2 do PDF):
+   - refração: perto das ilhas as cristas viram de frente para a praia e contornam a ilha;
+   - empinamento: a onda encurta e cresce quando o fundo sobe (até 35% mais alta);
+   - arrebentação: quando a altura passa de 0,78 da profundidade (McCowan), a onda é cortada e vira espuma;
+   - o lado da ilha virado para a ondulação recebe as ondas; o lado de trás fica abrigado;
+   - no raso, o fundo abafa as ondas do alto-mar.
+   As faixas de espuma que antes andavam sozinhas na beira foram trocadas por essa arrebentação.
+3. Correntes (seção 3 do PDF). Elas empurram o barco e fazem as marolas miúdas andarem junto, com flowmap em duas fases:
+   - deriva de Stokes: na direção da ondulação, mais forte com mar agitado;
+   - Ekman: 45° à esquerda do vento (Hemisfério Sul);
+   - litorânea: paralela à praia, só na zona de arrebentação;
+   - retorno: 2 ou 3 canais estreitos por ilha, da praia para o mar. Ali as ondas ficam menores e a água mais lisa e escura.
+   Corrente contra as ondas deixa o mar mais picado.
+4. Ótica (seção 4.4 do PDF):
+   - Beer-Lambert pela profundidade do fundo: no raso a areia aparece; o vermelho some primeiro, depois o verde;
+   - Fresnel de Schlick (F0 = 0,02);
+   - luz turquesa atravessando a crista quando você olha contra o sol.
+5. Água um pouco transparente no raso, versão 3. Só nas qualidades Alta e Ultra, no Forward+ (PC); no Android e nas
+   placas fracas a água continua opaca.
+   - Perto da praia, das pedras e do cais dá para ver o fundo, as estacas e o casco do barco embaixo d'água.
+   - Quanto mais funda a água, mais azul e menos clara ela fica. Nunca passa de 65% de transparência.
+   - Espuma, névoa e o reflexo de ângulo rasante continuam opacos.
+6. Âncora [O], versão 3 (dá para trocar a tecla em Opções > Controles):
+   - só lança com o barco a até 3 nós e com fundo de até 60 m;
+   - ancorado, o barco gira em volta dela com a proa para a âncora (aparece o cabo saindo da proa) e não sai do lugar,
+     mesmo acelerando;
+   - [O] de novo recolhe; ao atracar ela é recolhida sozinha.
+   - Ainda não tem botão no controle nem no celular.
+7. Porto abrigado, versão 3:
+   - em volta de cada cais (70 m) as ondas ficam bem menores e as correntes quase somem;
+   - barco parado no porto, sem ninguém no motor, fica onde parou, como se estivesse encostado nas defensas.
+     No teste: 40 s parado ao lado do cais, andou 0,37 m, sem encostar no cais.
+
+8. Pilotar de dentro da cabine (versão 4). Aperte C: longe -> perto -> cabine -> longe.
+   - Câmera no leme, sentada atrás do timão. Mouse ou Z/X olham ±100° para os lados e um pouco para cima e para baixo;
+     o botão do meio ou V recentra. O balanço chega pela metade (para não enjoar).
+   - Interior: paredes, teto, chão e as 8 janelas no lugar das de fora; vidro quase invisível.
+   - Painel do Tripo com velocidade (0–12 nós), bússola (a rosa gira com o rumo) e diesel; telinha do radar; timão do
+     Tripo que gira com o leme; prateleira do pescador (São Pedro, caneca, carta, corda, fitinhas) na parede da esquerda.
+   - À noite a lanterna acende a cabine e os mostradores brilham fraco.
+   - Pescando ou atracado, a câmera sai sozinha da cabine e volta depois.
+   - A névoa fica 35% mais densa de dentro, para a bruma parecer a mesma vista de fora.
+   - Versão 5: painel novo de parede a parede (1,60 m). Veio do Tripo com 588 mil triângulos e texturas 4K e foi
+     reduzido para 60 mil e 2K (ferramentas/reduzir_glb.py). Versão 6: cada mostrador assenta no centro do seu aro, dentro do copo e abaixo da borda (aros medidos um a um na malha do jogo).
+     O olho ficou mais alto e mais perto do vidro, e o peitoril mais fino, para ver mais mar. O timão fica na frente
+     do painel (olhe para baixo para vê-lo girar).
+   - Versão 7: janelas da frente maiores por dentro (colunas de 4,5 cm); molduras azul-marinho nas 8 janelas;
+     rodapé, cantoneiras nos cantos, duas vigas no teto; porta com maçaneta de latão e ferrolho; tapete gasto embaixo
+     do banco; dá para olhar até 150° para os lados (a porta e o fundo da cabine).
+   - Chuva no vidro: gotas que aparecem e somem e fios d'água escorrendo (mais no temporal). O limpador do vidro do
+     meio liga sozinho com a chuva, leva as gotas e elas voltam aos poucos; sem chuva ele fica deitado embaixo.
+   - Versão 8: os modelos novos do Tripo (reduzidos de ~85 mil para 10–39 mil triângulos e texturas 1K):
+     banco do piloto; lamparina vermelha pendurada atrás (a luz da noite sai dela); capa de chuva amarela e chapéu
+     pendurados na porta; canto de pesca (rede, boias e balde) no fundo à direita; boia salva-vidas na parede da
+     direita com "ESTRELA D'ALVA" pintado.
+   - Ainda não tem: a bússola de latão (a do Tripo veio com a cúpula opaca).
+
+9. Cenário do Tripo (versão 9):
+   - Pedras do Quebra-Quilha refeitas: rochedo central de basalto (pontas a 6,5 m acima da água), 4 rochedos menores
+     em volta e a laje logo abaixo da superfície (é nela que o barco encalha; dá para vê-la pela água clara).
+     Um canhão antigo jaz no fundo, na beira da laje.
+   - Pedras com coral e algas no raso em volta das ilhas e do Quebra-Quilha (cerca de 50), todas abaixo da água.
+   - A "pedra média" do Tripo veio como um cubo e não foi usada.
+
+10. Correções do cenário (versão 10):
+   - Pedras claras: o mapa de rugosidade do rochedo vindo do Tripo era 0,015 (um espelho que refletia o céu). Rochedo,
+     laje, corais e canhão agora são foscos (scripts/recifes.gd, _fosco).
+   - Os modelos reduzidos não tinham normais de vértice, então o Godot não gerava tangentes e o relevo saía errado.
+     Pedras e objetos da cabine regravados com normais (ferramentas/normais_glb.py; reduzir_glb.py já grava daqui em diante).
+   - Colisão do Quebra-Quilha: antes um oval de 28 x 19 m inteiro a 0,55 m da superfície (batia perto da boia, a uns
+     13 m da pedra de verdade). Agora vem de um mapa de alturas assado dos próprios modelos (ferramentas/assar_qq.gd ->
+     assets/recifes/qq_altura.res, células de 0,5 m): só bate onde a laje ou um rochedo chega a 0,95 m da superfície.
+     Área que bate: de ~400 m² para 83 m². Do lado da boia, o barco passa a encostar no rochedo pequeno quase rente
+     à água que fica entre a boia e o rochedo central.
+   - Se trocar ou mexer nos modelos do Quebra-Quilha, rode de novo:
+     godot --headless --path . --script res://ferramentas/assar_qq.gd
+
+11. Estrela d'Alva novo, do Tripo (versão 11):
+   - Modelo BARCO-COMPLETO.glb (1,68 milhão de triângulos, textura 8K) reduzido para 200 mil / 4K no PC e ~120 mil /
+     2K no celular (assets/barco/tripo/). O cabo de âncora que o Tripo pôs na proa foi tirado
+     (ferramentas/barco_tripo_limpar.py); o jogo desenha o seu quando ancora (O).
+   - O modelo antigo e os equipamentos dele ficam escondidos; os holofotes (luzes) passam para o teto novo.
+   - Nome "Estrela d'Alva" colado nos dois bordos da proa e bandeira do Brasil no poste da popa.
+   - Fosco (o PBR do Tripo vinha liso, rugosidade 0,34).
+   - A casa do leme do modelo novo fica na FRENTE: a cabine em primeira pessoa (C três vezes) foi para lá.
+   - (versão 12: trocado pela variável BRUMA_BARCO, ver item 12)
+   - Ainda não ajustado ao casco novo: pontos de empuxo e colisão (continuam os do barco antigo, que tem quase o
+     mesmo tamanho), espuma da proa, luzes de navegação e o radar girando.
+
+12. Barco antigo refeito no estilo do Tripo (versão 12, é o PADRÃO agora):
+   - O modelo do Tripo tinha defeitos (portas, texturas). Aqui é o nosso barco antigo, com as peças dele mudadas de
+     lugar no código (scripts/barco_visual.gd, mover_para_frente): a casa do leme inteira foi 2,70 m para a frente,
+     o mastro foi para trás dela (1,70 m) com os estais, a retranca estica até um poste novo na popa, e a carga que
+     ficaria dentro da casa nova (rede, boias, caixotes, barris, caixa térmica) foi para a popa, toda junta.
+   - Cabine creme e teto de madeira. O toldo da popa saiu (não há mais cabine atrás).
+   - A cabine em primeira pessoa é o mesmo interior, feito para esta casa do leme: só andou junto.
+   - Sem o estai de proa (o cabo do topo do mastro até a proa): no refeito ele só cruzava o teto (pedido do Gabriel).
+   - Qual barco usar: variável de ambiente BRUMA_BARCO = refeito (padrão), tripo ou antigo.
+     No Windows (PowerShell): $env:BRUMA_BARCO="tripo"; e rodar o Godot do mesmo terminal.
+
+13. Modelos do Tripo no mundo (versão 13):
+   - Recife do Leste montado: 17 placas de recife no fundo, 4 rochedos aparecendo (no lugar das esferas) e 40 corais
+     por cima (coral-cérebro, coral-de-fogo, leques-do-mar, esponjas com ouriços). A batida vem de um mapa assado
+     (ferramentas/assar_leste.gd -> assets/recifes/leste_altura.res): só os rochedos batem.
+   - Corais novos também no raso em volta das ilhas (misturados com os antigos; 16 na principal, 8 nas outras).
+   - O que fica embaixo d'água só é desenhado com a água clara (Alta e Ultra) e não faz sombra.
+   - Jangada na areia, na beira d'água, em cada ilha com cais; âncora velha ao lado da jangada da vila principal.
+   - Cabeços de amarração do Tripo nos cantos da plataforma do cais.
+   - Os modelos (assets/recifes/corais/, assets/vila3d/) foram reduzidos de ~130 mil para 14 a 39 mil triângulos.
+
+14. Câmera, luzes, tempestade, modelos novos e o Toinho (versão 14):
+   - O jogo começa na cabine (primeira pessoa). C continua alternando: cabine -> longe -> perto -> cabine.
+   - A travada ao trocar de câmera acabou: o "distance fade" que esconde a casca do barco por dentro ficava sendo
+     ligado e desligado (o Godot recompilava os shaders do barco a cada troca). Agora fica sempre ligado e só as
+     distâncias mudam. A cabine também é montada já na tela inicial, e não na primeira troca.
+   - Luzes do barco: acendem sozinhas ao escurecer (noite ou temporal) e apagam ao clarear.
+     L: 1ª vez holofotes; 2ª vez também as de dentro (lamparina da cabine e lanterna do convés); 3ª vez apaga tudo
+     menos as de navegação (verde a boreste, vermelha a bombordo, branca no mastro), que à noite ficam sempre acesas.
+     A próxima noite acende no último estágio escolhido. A lanterna que protege da bruma conta a partir do estágio 1.
+   - Tempestade (estudo claude/estudo_tempestade_raios.md, itens A a D): relâmpago nas nuvens, raio visível do céu ao
+     mar, neblina e bruma acendendo no clarão, e trovão em 3 camadas (estalo, corpo e ronco) que chega d/343 s depois.
+     Raio perto (< 300 m) acende o mar, abaixa a chuva e faz o radar falhar um instante. Na bruma, às vezes um
+     clarão seco ao longe, sem trovão. Sons novos: assets/sons/trovao_{estalo,corpo,rumble}_1..3 (ferramentas/
+     gerar_sons_trovao.py). Opções > Gráficos > Clarões dos raios: Normais / Suaves / Desligados.
+     Painel ";" > Hora e clima: botões "Raio a 100 / 450 / 1800 m".
+   - Modelos novos (assets/ilhas3d/): faróis da Vila do Porto e de São Pedro no lugar das torres de código (a luz, o
+     facho e o feixe continuam de código, na altura do vidro de cada modelo); banca de peixe e bomba de diesel no pé
+     do cais da Vila, memorial perto da capela; casa do gelo e cisterna junto do barracão das Rocas, casa de força ao
+     pé da torre; balança e oficina de redeiro no cais de São Pedro, oratório na trilha do farol.
+     Reduzidos de ~5 milhões para 20 a 60 mil triângulos (ferramentas/rebake_glb.py: malha simplificada, atlas novo e
+     a cor assada do modelo original).
+   - Toinho: zelador das Rocas e técnico da torre de rádio (falas novas sobre a torre, o gerador e os raios).
+15. Relógios, cabine e teclas (versão 15):
+   - Relógios do painel no formato do encaixe do modelo, com aro de latão de código (o mesmo material do painel), sem
+     vidro chato. Bússola nova: rosa dos ventos de verdade (graus, N NE L SE S SO O NO), linha de fé, cúpula de vidro,
+     balança com o barco e gira com mola.
+   - Na cabine some a bússola de cima e o velocímetro/diesel do canto de baixo (estão no painel).
+   - O radar do lado esquerdo do painel virou sonda: mostra a profundidade (m) com o perfil do fundo e risquinhos de
+     peixe quando há cardume perto. Fica vermelha no raso (< 2,5 m). A escala ajusta sozinha.
+   - Luzes: L = de fora (holofotes e convés), K = cabine, Y = painel. À noite as três acendem sozinhas e apagam no
+     amanhecer. K não muda mais o clima. As três ficam no salvamento e podem ser trocadas em Opções > Teclas.
+   - Teclas F: F1 dispensa ou traz de volta o tutorial (para todo mundo). Só no modo de teste: F5 barcos fantasmas
+     (3 por ~1 min), F6 clima, F7 tempestade liga/desliga, F8 bruma liga/desliga. F10 e F11 desativados.
+   - O antigo F11 virou o botão "Opções avançadas" em Opções > Gráficos (para todo mundo), traduzido para inglês,
+     espanhol e chinês. Copiar e Medir custo só aparecem no modo de teste. O painel ";" ganhou os botões que eram
+     F6, F8 e F10.
+16. Tela da sonda nova (versão 16):
+   - Deitada no mesmo ângulo dos relógios, numa caixinha em cunha presa no topo da caixa escura do painel, com aro de
+     latão igual ao dos relógios.
+   - Tela de LCD colorido de sonda de pesca: profundidade em dígitos de 7 segmentos, escala (0 e o máximo) na direita,
+     linhas pontilhadas de 1/4 em 1/4, o fundo como eco em faixas (mais grosso quando o fundo é duro), eco duplo no
+     raso e arcos de peixe quando há cardume perto. No raso (< 2,5 m) a leitura e a borda piscam em vermelho.
+17. Bússola e zoom (versão 17):
+   - A bússola sumia "como uma onda" no balanço: a rosa inclinava até 5° e a beira dela afundava na cuba. Agora a
+     cuba é mais funda, a rosa inclina em volta do próprio centro e no máximo 2° (testado com o barco a 14°).
+   - Segurar o botão do meio do mouse dá um zoom pequeno (~1,7x), na cabine e fora; soltando, volta. No zoom o mouse
+     gira mais devagar. Recentralizar a câmera ficou só no V (antes era também o botão do meio).
+18. Ilha de São Pedro: morro, trilha do farol, ruas e corais (versão 18):
+   - Morro: o farol ficava num calombo (o platô era completado até quase o cume e virava uma tampa com beira a
+     pique) e o pico tinha caroços de pedra. Agora o pico é menos encaroçado e o platô só apara o topo na altura que
+     o morro já tem: topo liso e gramado, o farol 3 m mais baixo, assentado.
+   - Trilha do farol: sai da ponta da travessa (a ponta de rua livre mais perto do farol), passa a 4 m ou mais das
+     casas e sobe contornando o morro, traçada pelo terreno (rampa média de 23%). A porta do farol, a abertura da
+     mureta e o banco viram para onde a trilha chega; o oratório fica à beira dela.
+   - Ruas: a travessa raspava na parede de uma casa; andou 1,5 m e ficou longe das casas dos dois lados.
+   - Corais no raso: 16, como na Vila do Porto (eram 8).
+   - Se você já salvou São Pedro no Modo Construtor, as ruas e casas salvas valem; a trilha se adapta a elas.
+19. A Agulha, zona de perigo do mapa (versão 19):
+   - Rochedo agulha (Tripo) em pé na água, a uns 9 m do Ilhéu da Agulha, do lado de quem vem de São Pedro: 16 m acima
+     da água, a silhueta mais alta dali.
+   - Naufrágio (Tripo): um pesqueiro de ferro enferrujado, adernado 12° e de proa para as pedras, na borda do Recife da
+     Agulha.
+   - Farolete de perigo isolado no meio do recife: torre treliçada preta com faixa larga vermelha, duas esferas pretas e
+     luz branca Fl(2) a cada 5 s à noite (IALA). Aparece no radar como as boias.
+   - O casco bate no rochedo, no naufrágio e no pé do farolete. SEM_AGULHA=1 desliga os três (teste).
+
+O barco, as boias, os peixes e as baleias flutuam na mesma água do shader. As funções do script e do shader são gêmeas.
+
+O QUE FICOU DE FORA (e por quê)
+- FFT/JONSWAP com compute shader: caro demais para o Android e para placas integradas; a soma de Gerstner continua.
+- Transparência no mar todo: só no raso (item 5); em mar aberto não há fundo desenhado.
+- Clipmap e travamento dos vértices: o Bruma já tinha.
+- Relógio global único: o shader e o barco já usavam a mesma fase.
+- Difração, reflexão em paredão e maré: ficaram para depois.
+
+ONDE OLHAR
+- Chegue perto de uma praia virada para o mar aberto, com o mar agitado (tecla de clima ou painel ";"): as ondas contornam
+  a ilha, encurtam e quebram na beira.
+- Pare o barco perto da praia: ele é levado de lado pela corrente litorânea ou para fora num canal de retorno.
+- Do outro lado da ilha o mar fica mais calmo.
+
+NÚMEROS PARA AJUSTAR (scripts/oceano.gd e shaders/oceano_pintado.gdshader, sempre iguais nos dois)
+K_COSTA = 0,08 (comprimento da ondulação que chega na costa) · DECLIVE = 0,06 · AMP_COSTA = 0,38 (força das ondas na costa)

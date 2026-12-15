@@ -8,7 +8,7 @@ const DADOS := {
 	# v0.9.1: o id "zefa" ficou (missões e saves usam), mas ela agora é a Luana, moça nova, mulher do Bento
 	"zefa": {"nome": "Luana", "papel": "Peixeira", "ilha": "Vila do Porto",
 			"retrato": "res://assets/retratos/luana.png", "cor": Color(0.92, 0.50, 0.24)},
-	"toinho": {"nome": "Toinho", "papel": "Zelador das Rocas", "ilha": "Ilha das Rocas",
+	"toinho": {"nome": "Toinho", "papel": "Zelador das Rocas e técnico da torre", "ilha": "Ilha das Rocas",
 			"retrato": "res://assets/retratos/toinho.png", "cor": Color(0.94, 0.74, 0.20)},
 	# v0.9.1: o id "rosa" ficou; ela agora é a Maíra, moça nova, dona da loja de São Pedro
 	"rosa": {"nome": "Maíra", "papel": "Mercadora", "ilha": "Ilha de São Pedro",
@@ -61,11 +61,14 @@ const PAPO := {
 	},
 	"toinho": {
 		"f1": ["Aqui sou eu, as tartarugas e as aves. As aves não conversam. As tartarugas também não.",
+				"Além de zelar a ilha, a torre de rádio é comigo: antena, cabo, luz de sinalização. O sal come tudo, eu raspo e pinto de novo.",
 				"O rádio da estação pega tudo: barco de pesca, navio, às vezes umas coisas que não são nada.",
+				"O gerador da casa de força é quem segura a torre de pé. Quando ele tosse, eu largo o café e corro.",
 				"Da última vez que esse barco atracou aqui, eu ainda era estagiário."],
 		"f2": ["Quando a bruma cobre o atol eu desligo o rádio. Não quero ouvir de novo.",
 				"Me conta como é São Pedro. Eu só conheço pela voz do rádio.",
-				"Uma vez um pescador me chamou numa noite de bruma. Eu respondi. Ele não respondeu mais."],
+				"Uma vez um pescador me chamou numa noite de bruma. Eu respondi. Ele não respondeu mais.",
+				"Depois de cada temporal eu subo na torre pra ver o estrago. Raio cai nela, sim. Ela tem para-raios; quem não tem sou eu."],
 		"f3": ["Era o Bento, aquela chamada. Ele dizia a posição, a oeste de São Pedro.",
 				"E tinha um sino. Ali no fundo, tocando devagar. A Marinha disse que era interferência. Eu sei o que ouvi.",
 				"Se você for lá, chama no rádio. Eu fico na escuta. Dessa vez eu não desligo."],

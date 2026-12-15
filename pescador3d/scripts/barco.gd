@@ -34,6 +34,11 @@ var _avisou_baixo: bool = false
 var _recarga_batida: float = 0.0
 
 var ativo: bool = false
+# TESTE: âncora [O]. Presa no fundo, o barco gira em volta dela com o cabo (proa para a âncora) e não sai do lugar.
+var ancorado: bool = false
+var _ancora := Vector2.ZERO
+var _cabo_ancora: MeshInstance3D = null
+const CABO_LIVRE := 4.0            # quanto o barco anda solto em volta da âncora antes de o cabo esticar (m)
 var velocidade: float = 0.0
 var distancia_percorrida: float = 0.0
 var tempo_animacao: float = 0.0
@@ -69,10 +74,18 @@ func _ready() -> void:
     process_priority = -100
     process_physics_priority = -100
     var casco := find_child("Casco", true, false) as MeshInstance3D      # v0.7.8: Pesqueiro de Alto-Mar
+    var refeito: bool = modelo_barco() == "refeito"
+    BarcoVisual.ESTILO_NOVO = refeito
     if casco != null:
         BarcoVisual.reformar(casco)
+        if refeito:
+            BarcoVisual.mover_para_frente(casco)
     _refinar_materiais(self)
-    BarcoVisual.equipar(balanceio)
+    BarcoVisual.equipar(balanceio, BarcoVisual.DZ_CABINE if refeito else 0.0)
+    Cabine.DESLOCAMENTO = Vector3(0.0, 0.0, BarcoVisual.DZ_CABINE) if refeito else Vector3.ZERO
+    if modelo_barco() == "tripo":
+        _montar_casco_tripo()
+    _montar_cabo_ancora()
     _radar = balanceio.find_child("Radar", true, false) as Node3D
     for n in balanceio.find_children("Holofote", "SpotLight3D", true, false):
         _holofotes.append(n)
@@ -87,6 +100,137 @@ func _ready() -> void:
 
 var _radar: Node3D
 var _holofotes: Array = []
+
+# ===== TESTE (dez/2026): o Estrela d'Alva novo, modelado no Tripo (BARCO-COMPLETO.glb, 1,68 milhão de triângulos,
+# textura 8K), reduzido com ferramentas/reduzir_glb.py: 200 mil / 4K no PC e ~120 mil / 2K no celular. O modelo antigo
+# (PE3476_v4.glb) e os equipamentos de barco_visual.gd ficam escondidos; os holofotes (luzes) passam para o teto novo.
+# O modelo vem com o comprimento em X (proa em -X), normalizado a 1 e com a quilha em y = 0; a linha d'água (onde
+# acaba o antivegetativo vermelho) fica a 0,52 m da quilha. A casa do leme fica na metade da FRENTE: a cabine em
+# primeira pessoa (cabine.gd) é deslocada para lá por Cabine.DESLOCAMENTO.
+const CASCO_TRIPO := "res://assets/barco/tripo/barco_200k.glb"
+const CASCO_TRIPO_LEVE := "res://assets/barco/tripo/barco_100k.glb"
+const TRIPO_COMPRIMENTO := 9.05
+const TRIPO_LINHA_DAGUA := 0.52
+const CABINE_TRIPO := Vector3(0.0, 0.0, -2.71)     # a frente da cabine (z 0,89) vai para a parede da frente nova (-1,82)
+var casco_tripo: Node3D
+
+## TESTE: qual barco usar. Variável de ambiente BRUMA_BARCO = refeito (padrão: o antigo na disposição nova),
+## tripo (o modelo do Tripo) ou antigo (como era).
+static func modelo_barco() -> String:
+    var m: String = OS.get_environment("BRUMA_BARCO").to_lower()
+    return m if m in ["refeito", "tripo", "antigo"] else "refeito"
+
+func _montar_casco_tripo() -> void:
+    var arq: String = CASCO_TRIPO_LEVE if OS.has_feature("mobile") else CASCO_TRIPO
+    if not ResourceLoader.exists(arq):
+        return
+    for nome in ["ModeloPE3476", "AltoMar"]:
+        var velho := balanceio.get_node_or_null(nome) as Node3D
+        if velho != null:
+            velho.visible = false
+    casco_tripo = (load(arq) as PackedScene).instantiate()
+    casco_tripo.name = "CascoTripo"
+    casco_tripo.scale = Vector3.ONE * TRIPO_COMPRIMENTO
+    casco_tripo.rotation.y = -PI * 0.5                    # proa de -X para -Z
+    casco_tripo.position = Vector3(0.0, -TRIPO_LINHA_DAGUA, 0.0)
+    balanceio.add_child(casco_tripo)
+    # fosco: o PBR do Tripo vem liso demais (rugosidade média 0,34) e o Bruma é guache
+    for mi in casco_tripo.find_children("*", "MeshInstance3D", true, false):
+        var m: MeshInstance3D = mi
+        m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+        for k in m.mesh.get_surface_count():
+            var base := m.get_active_material(k) as StandardMaterial3D
+            if base == null:
+                continue
+            var mat: StandardMaterial3D = base.duplicate()
+            mat.roughness_texture = null
+            mat.metallic_texture = null
+            mat.roughness = 0.85
+            mat.metallic = 0.0
+            mat.metallic_specular = 0.3
+            m.set_surface_override_material(k, mat)
+    # holofotes: as luzes saem do equipamento antigo e vão para a frente do teto novo
+    var i := 0
+    for h in balanceio.find_children("Holofote", "SpotLight3D", true, false):
+        var foco: SpotLight3D = h
+        foco.reparent(balanceio, false)
+        foco.position = Vector3(-0.35 + 0.7 * i, 2.12, -1.95)
+        foco.rotation = Vector3(deg_to_rad(-7.0), 0.0, 0.0)
+        i += 1
+    _montar_nome_e_bandeira()
+    Cabine.DESLOCAMENTO = CABINE_TRIPO
+
+const Cabine := preload("res://scripts/cabine.gd")
+
+## Nome nas placas da proa e a bandeira no mastro da popa (o modelo veio com letras sem sentido e sem bandeira).
+## Pontos (de baixo, de cima) colados no costado de cada bordo, da proa para a popa, a 1,2 cm para fora
+## (medidos no modelo por ferramentas: raios contra a malha; ver claude/barco_jogador_3d.md).
+const NOME_BOMBORDO := [Vector3(-0.710, 0.337, -2.757), Vector3(-0.808, 0.556, -2.757), Vector3(-0.813, 0.336, -2.605), Vector3(-0.909, 0.556, -2.606), Vector3(-0.901, 0.336, -2.456), Vector3(-1.001, 0.557, -2.456), Vector3(-0.985, 0.335, -2.306), Vector3(-1.078, 0.556, -2.305), Vector3(-1.058, 0.335, -2.155), Vector3(-1.140, 0.557, -2.154), Vector3(-1.131, 0.336, -2.005), Vector3(-1.203, 0.556, -2.005), Vector3(-1.194, 0.336, -1.853), Vector3(-1.257, 0.557, -1.853)]
+const NOME_BORESTE := [Vector3(0.751, 0.337, -2.757), Vector3(0.870, 0.556, -2.757), Vector3(0.854, 0.336, -2.606), Vector3(0.966, 0.556, -2.606), Vector3(0.942, 0.335, -2.455), Vector3(1.050, 0.556, -2.454), Vector3(1.020, 0.335, -2.305), Vector3(1.111, 0.556, -2.304), Vector3(1.087, 0.336, -2.155), Vector3(1.169, 0.556, -2.154), Vector3(1.152, 0.336, -2.004), Vector3(1.222, 0.557, -2.005), Vector3(1.207, 0.336, -1.853), Vector3(1.268, 0.556, -1.853)]
+const POSTE_POPA := Vector3(-0.08, 2.24, 3.97)          # topo do poste da retranca, na popa
+
+func _montar_nome_e_bandeira() -> void:
+    if ResourceLoader.exists(PLACA_NOME):
+        var mat := StandardMaterial3D.new()
+        mat.albedo_texture = load(PLACA_NOME)
+        mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+        mat.alpha_scissor_threshold = 0.4
+        mat.roughness = 0.9
+        mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+        for lado in 2:
+            var pts: Array = NOME_BORESTE if lado == 0 else NOME_BOMBORDO
+            var st := SurfaceTool.new()
+            st.begin(Mesh.PRIMITIVE_TRIANGLES)
+            var n: int = pts.size() / 2
+            for i in n - 1:
+                # boreste: quem olha de fora tem a proa à direita, então o texto começa na popa; bombordo, ao contrário
+                var u0: float = float(i) / float(n - 1)
+                var u1: float = float(i + 1) / float(n - 1)
+                if lado == 0:
+                    u0 = 1.0 - u0
+                    u1 = 1.0 - u1
+                var a: Vector3 = pts[i * 2]
+                var b: Vector3 = pts[i * 2 + 1]
+                var c: Vector3 = pts[i * 2 + 2]
+                var d: Vector3 = pts[i * 2 + 3]
+                for v in [[a, Vector2(u0, 1)], [b, Vector2(u0, 0)], [d, Vector2(u1, 0)], [a, Vector2(u0, 1)], [d, Vector2(u1, 0)], [c, Vector2(u1, 1)]]:
+                    st.set_uv(v[1])
+                    st.add_vertex(v[0])
+            st.generate_normals()
+            var mi := MeshInstance3D.new()
+            mi.name = "NomeTripo"
+            mi.mesh = st.commit()
+            mi.material_override = mat
+            mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            balanceio.add_child(mi)
+    # bandeira do Brasil num mastro curto em cima do poste da popa
+    var pau := MeshInstance3D.new()
+    var cil := CylinderMesh.new()
+    cil.top_radius = 0.012
+    cil.bottom_radius = 0.016
+    cil.height = 0.7
+    pau.mesh = cil
+    var madeira := StandardMaterial3D.new()
+    madeira.albedo_color = Color(0.45, 0.33, 0.2)
+    madeira.roughness = 0.9
+    pau.material_override = madeira
+    pau.position = POSTE_POPA + Vector3(0, 0.33, 0)
+    balanceio.add_child(pau)
+    var tex_bandeira := "res://assets/barco/PE3476_v4_bandeira.png"
+    if ResourceLoader.exists(tex_bandeira):
+        var q := QuadMesh.new()
+        q.size = Vector2(0.62, 0.42)
+        var b := MeshInstance3D.new()
+        b.name = "BandeiraTripo"
+        b.mesh = q
+        var mb := StandardMaterial3D.new()
+        mb.albedo_texture = load(tex_bandeira)
+        mb.roughness = 0.95
+        mb.cull_mode = BaseMaterial3D.CULL_DISABLED
+        b.material_override = mb
+        b.rotation.y = PI * 0.5                      # no plano y-z, tremulando para a popa
+        b.position = POSTE_POPA + Vector3(0, 0.58, 0.32)
+        balanceio.add_child(b)
 
 ## v0.7.9: os dois holofotes do teto acendem junto com a lanterna do barco (forca 0 a 1; jogo.gd).
 func definir_holofotes(forca: float) -> void:
@@ -258,7 +402,7 @@ func _fisica_passo(delta: float) -> void:
                 var teto: float = lerpf(VELOCIDADE_PORTO, velocidade_maxima, clampf(inverse_lerp(0.9, 5.0, profundidade_atual), 0.0, 1.0))
                 meta_velocidade = minf(meta_velocidade, teto)
         var taxa: float = aceleracao if meta_velocidade != 0.0 else desaceleracao
-        if Teclas.segurando("frear"):
+        if Teclas.segurando("frear") or ancorado:
             meta_velocidade = 0.0
             taxa = 4.2
         # Um motor diesel ganha torque progressivamente. Evita que o barco
@@ -348,6 +492,10 @@ func _fisica_passo(delta: float) -> void:
         _deriva_lateral = lerpf(_deriva_lateral, 0.0, 1.0 - exp(-3.0 * delta))
         _acelerador_suave = move_toward(_acelerador_suave, 0.0, delta * 1.8)
 
+    if ativo and ancorado:
+        _segurar_na_ancora(delta)
+    elif ativo:
+        _parar_no_porto(delta)
     if ativo:
         _colidir_com_cais()
     _seguir_ondas(delta)
@@ -487,6 +635,92 @@ func receber_batida(dv: Vector3, ponto: Vector3, intensidade: float, motivo: Str
         else:
             danificar(1.5 + 7.0 * clampf(intensidade, 0.0, 1.0), "barco")
             bateu_em_barco.emit(intensidade)
+
+## TESTE: âncora. O barco fica preso: com o cabo frouxo ele anda solto (a corrente e a onda ainda mexem); esticou,
+## o cabo puxa de volta e corta a velocidade para fora; e a proa vai virando para a âncora, como um barco fundeado.
+func lancar_ancora() -> void:
+    ancorado = true
+    var frente := Vector2(-global_transform.basis.z.x, -global_transform.basis.z.z).normalized()
+    _ancora = Vector2(global_position.x, global_position.z) + frente * 2.0       # cai logo à frente da proa
+    if _cabo_ancora != null:
+        _cabo_ancora.visible = true
+
+func recolher_ancora() -> void:
+    ancorado = false
+    if _cabo_ancora != null:
+        _cabo_ancora.visible = false
+
+func _segurar_na_ancora(delta: float) -> void:
+    var f3: Vector3 = -global_transform.basis.z
+    var d3: Vector3 = global_transform.basis.x
+    var f2 := Vector2(f3.x, f3.z).normalized()
+    var d2 := Vector2(d3.x, d3.z).normalized()
+    var p := Vector2(global_position.x, global_position.z)
+    var fora: Vector2 = p - _ancora
+    var dist: float = fora.length()
+    if dist > CABO_LIVRE:
+        var radial: Vector2 = fora / dist
+        p -= radial * (dist - CABO_LIVRE) * (1.0 - exp(-5.0 * delta))
+        global_position.x = p.x
+        global_position.z = p.y
+        var vel: Vector2 = f2 * (velocidade + surfe) + d2 * _deriva_lateral
+        var vr: float = vel.dot(radial)
+        if vr > 0.0:
+            vel -= radial * vr
+            surfe *= 0.5
+            velocidade = vel.dot(f2) - surfe
+            _deriva_lateral = vel.dot(d2)
+    if dist > 1.0:
+        var para_ancora: Vector2 = -fora / dist
+        rotation.y = lerp_angle(rotation.y, atan2(-para_ancora.x, -para_ancora.y), 1.0 - exp(-0.45 * delta))
+    _giro_atual = lerpf(_giro_atual, 0.0, 1.0 - exp(-3.0 * delta))
+
+## TESTE: no porto abrigado, barco parado e sem ninguém no motor fica onde parou (como preso às defensas):
+## a onda e a corrente ainda balançam o casco, mas ele não vai batendo no cais nem derivando para o raso.
+var _parado_no_porto: bool = false
+var _ponto_parado := Vector2.ZERO
+func _parar_no_porto(delta: float) -> void:
+    var mexendo: bool = Teclas.segurando("acelerar") or Teclas.segurando("re") or Teclas.segurando("esquerda") or Teclas.segurando("direita") \
+            or Input.get_action_strength("barco_acelerar") > 0.05 or Input.get_action_strength("barco_re") > 0.05
+    var p := Vector2(global_position.x, global_position.z)
+    var no_porto: bool = oceano != null and oceano.has_method("abrigo_porto") and oceano.abrigo_porto(p) < 0.6
+    if mexendo or not no_porto or absf(velocidade) > 0.6:
+        _parado_no_porto = false
+        return
+    if not _parado_no_porto:
+        _parado_no_porto = true
+        _ponto_parado = p
+    var fora: Vector2 = p - _ponto_parado
+    var dist: float = fora.length()
+    if dist > 0.4:
+        p -= fora / dist * (dist - 0.4) * (1.0 - exp(-3.0 * delta))
+        global_position.x = p.x
+        global_position.z = p.y
+    velocidade *= exp(-1.5 * delta)
+    _deriva_lateral *= exp(-2.0 * delta)
+    surfe *= exp(-2.0 * delta)
+
+## O cabo da âncora: sai da proa e entra na água à frente (o barco fundeado aponta a proa para a âncora).
+func _montar_cabo_ancora() -> void:
+    _cabo_ancora = MeshInstance3D.new()
+    _cabo_ancora.name = "CaboAncora"
+    var cil := CylinderMesh.new()
+    var de := Vector3(0.0, 0.95, -3.45)
+    var ate := Vector3(0.0, -1.8, -6.2)
+    cil.top_radius = 0.035
+    cil.bottom_radius = 0.035
+    cil.height = de.distance_to(ate)
+    cil.radial_segments = 6
+    cil.rings = 1
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = Color(0.36, 0.30, 0.22)
+    mat.roughness = 1.0
+    cil.material = mat
+    _cabo_ancora.mesh = cil
+    balanceio.add_child(_cabo_ancora)
+    _cabo_ancora.position = (de + ate) * 0.5
+    _cabo_ancora.basis = Basis(Quaternion(Vector3.UP, (de - ate).normalized()))
+    _cabo_ancora.visible = false
 
 func _bloqueado_terra(pos: Vector3) -> bool:
     if obstaculo.has_method("bloqueado_terra"):

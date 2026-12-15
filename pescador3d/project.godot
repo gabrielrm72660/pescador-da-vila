@@ -15,7 +15,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="Bruma"
-config/version="0.9.18"
+config/version="0.9.19"
 run/main_scene="res://cenas/Jogo.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Pescador"
@@ -38,6 +38,10 @@ anti_aliasing/quality/msaa_3d=1
 
 [shader_globals]
 
+cabine_raio={
+"type": "float",
+"value": 0.0
+}
 vento_forca={
 "type": "float",
 "value": 0.25

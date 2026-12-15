@@ -13,7 +13,32 @@ var cardumes: Node3D
 const Clima = preload("res://scripts/clima.gd")
 var clima: Node
 var luz_barco: OmniLight3D
-var luz_ligada: bool = true
+## TESTE (15/12): luzes do barco em três interruptores (pedido do Gabriel), que acendem sozinhos ao escurecer
+## (noite ou temporal), cada um como o jogador deixou na última noite, e apagam ao clarear:
+##   [L] luzes de fora: os dois holofotes do teto e a lanterna do convés;
+##   [K] luz de dentro: a lamparina da cabine;
+##   [Y] luz do painel: o brilho dos relógios e da sonda.
+## As de navegação (verde a boreste, vermelha a bombordo, branca no mastro) acendem à noite e nunca apagam.
+## "luz_ligada" (a lanterna que protege da bruma e gasta óleo, assombro.gd) = a de fora ou a de dentro acesa.
+var luz_externa: bool = false
+var luz_interna: bool = false
+var luz_painel: bool = false
+var noite_externa: bool = true        # como cada uma acende na próxima noite (o que o jogador deixou)
+var noite_interna: bool = true
+var noite_painel: bool = true
+var luzes_auto: bool = false          # está escuro: o automático acendeu
+var _luz_auto_pronta: bool = false    # 1ª leitura (depois de carregar) não dá aviso
+var _forca_sinal: float = 0.0
+var _forca_holo: float = 0.0
+var _forca_int: float = 0.0
+var _mats_sinal: Array = []           # [material, brilho original]
+var _luzes_bordo: Array = []          # OmniLight3D verde e vermelha
+var luz_ligada: bool:
+    get:
+        return luz_externa or luz_interna
+    set(v):                           # viagens salvas antes dos interruptores
+        luz_externa = v
+        luz_interna = v
 const Baleias = preload("res://scripts/baleias.gd")
 var baleias: Node3D
 const Cursor = preload("res://scripts/cursor.gd")             # v0.7.4: cursor em aquarela e mouse preso navegando
@@ -28,6 +53,8 @@ const Tutorial = preload("res://scripts/tutorial.gd")
 const PosHistoria = preload("res://scripts/pos_historia.gd")
 const Aquecimento = preload("res://scripts/aquecimento.gd")   # v0.9.8: torneio, encomendas raras, recordes         # v0.9.7: os primeiros 10 minutos             # v0.9.6: Opções > Controles
 const ModoDev = preload("res://scripts/modo_dev.gd")         # v0.9.16: ferramentas de teste só no modo de teste
+const Tempestade = preload("res://scripts/tempestade.gd")   # TESTE (14/12): relâmpagos, raios e trovões
+var tempestade: Node3D
 const PainelDev = preload("res://scripts/painel_dev.gd")     # v0.8.7: F8, para testar      # v0.6.0: vultos e miragens da bruma
 var fantasmas: Node3D
 var historia: Node
@@ -173,6 +200,8 @@ func _enter_tree() -> void:
     sao_pedro.coqueiros = 46
     sao_pedro.pinheiros_soltos = 230      # v0.8.6: a ilha estava pelada (eram 70)
     sao_pedro.mata_densa = 0.6
+    sao_pedro.morro_suave = true          # TESTE (15/12): cume sem a tampa, pico menos encaroçado, trilha pelo terreno
+    sao_pedro.corais_cheios = true        # TESTE (15/12): corais no raso como na Vila do Porto
     sao_pedro.bonus_venda = 1.25
     sao_pedro.bonus_especie = {"Cioba": 1.6, "Olho-de-boi": 1.5, "Peixe-lua": 1.4, "Garoupa": 1.3, "Peixe-anjo": 1.3, "Namorado": 1.25}
     sao_pedro.preco_diesel = 5
@@ -241,6 +270,7 @@ func _ready() -> void:
     luz_barco.light_energy = 0.0
     luz_barco.position = Vector3(0.0, 3.4, -0.6)
     barco.add_child(luz_barco)
+    _preparar_luzes_navegacao()
     baleias = Baleias.new()
     baleias.name = "Baleias"
     add_child(baleias)
@@ -262,6 +292,10 @@ func _ready() -> void:
     add_child(graficos)
     graficos.configurar(ilhas, $Sol, oceano, $Ceu)
     graficos.qualidade_ajustada.connect(func(texto: String): interface.aviso(texto))
+    tempestade = Tempestade.new()
+    add_child(tempestade)
+    tempestade.construir(self)
+    tempestade.claroes = int(graficos.claroes)
     construtor = Construtor.new()
     construtor.name = "Construtor"
     add_child(construtor)
@@ -355,6 +389,10 @@ func _ready() -> void:
     interface.conectar_mapa(barco, ilhas)
     interface.mapa.configurar_extras(recifes.pontos_carta())
     oceano.configurar_recifes(recifes.LOCAIS)              # v0.9.11: água clara sobre recifes e bancos
+    if recifes.has_method("montar_agulha"):
+        recifes.montar_agulha(self)                        # TESTE (15/12): rochedo, naufrágio e farolete da Agulha
+    if recifes.has_method("espalhar_corais"):
+        recifes.espalhar_corais(self)                      # TESTE: pedras com coral no raso (aparecem pela água clara)
     interface.mapa.configurar_batimetria(self)
     _preparar_minimapa()
     interface.hud.devolveu.connect(func(item): interface.aviso(Idioma.t("%s devolvido ao mar.") % Idioma.t(String(item.especie))))
@@ -392,6 +430,11 @@ func _notification(o_que: int) -> void:
             alternar_pausa()
 
 func _process(delta: float) -> void:
+    # TESTE: ancorado e mandando o motor: lembra de recolher a âncora (no máximo a cada 4 s)
+    _aviso_ancora_t = maxf(0.0, _aviso_ancora_t - delta)
+    if barco != null and barco.ancorado and barco.ativo and _aviso_ancora_t <= 0.0 and (Teclas.segurando("acelerar") or Teclas.segurando("re")):
+        _aviso_ancora_t = 4.0
+        interface.aviso(Idioma.t("A âncora está no fundo. [O] recolhe para navegar."))
     relogio += delta
     if no_titulo:
         _mover_camera_titulo(delta)
@@ -429,12 +472,22 @@ func _unhandled_input(event: InputEvent) -> void:
         if (event.unicode == 59 or event.keycode == KEY_SEMICOLON) and ModoDev.ligado():   # v0.8.10: ';' abre o painel do desenvolvedor (ABNT2 ou US)
             painel_dev.alternar()
             return
+        # TESTE (15/12): teclas de função (valem no mar e no cais). F1 é de todo mundo; F5 a F8 só no modo de teste.
+        match event.physical_keycode:
+            KEY_F1:
+                if tutorial != null:
+                    interface.aviso(tutorial.alternar())
+                return
+            KEY_F5, KEY_F6, KEY_F7, KEY_F8:
+                if ModoDev.ligado():
+                    _tecla_de_teste(event.physical_keycode)
+                return
         # v0.9.6: teclas trocáveis (scripts/teclas.gd): a tecla apertada vira a tecla padrão da ação escolhida
         var k_acao: int = Teclas.traduzir(event.physical_keycode)
         if atracado:                                   # no cais só valem as teclas do cais
             var k_cais: int = event.physical_keycode
-            if k_acao in [KEY_P, KEY_TAB, KEY_M, KEY_L, KEY_H, KEY_F, KEY_E] or k_acao == KEY_NONE:
-                k_cais = k_acao                         # as do cais (1–0, Q, U, R, T, K) são fixas
+            if k_acao in [KEY_P, KEY_TAB, KEY_M, KEY_L, KEY_K, KEY_Y, KEY_H, KEY_F, KEY_E] or k_acao == KEY_NONE:
+                k_cais = k_acao                         # as do cais (1–0, Q, U, R, T) são fixas
             match k_cais:
                 KEY_1: vender()
                 KEY_2: abastecer()
@@ -460,11 +513,12 @@ func _unhandled_input(event: InputEvent) -> void:
                     interface.aviso(Idioma.t("Carta náutica aberta. [M] fecha.") if interface.alternar_mapa() else Idioma.t("Carta náutica fechada."))
                 KEY_L:
                     alternar_luz()
+                KEY_K:
+                    alternar_luz_interna()
+                KEY_Y:
+                    alternar_luz_painel()
                 KEY_H:
                     buzinar()
-                KEY_K:
-                    if ModoDev.ligado():
-                        interface.aviso(Idioma.t("Clima: %s. [K] alternar") % Idioma.t(clima.alternar_clima()))
                 KEY_F, KEY_E, KEY_ESCAPE: zarpar()
             return
         match k_acao:
@@ -491,6 +545,7 @@ func _unhandled_input(event: InputEvent) -> void:
             KEY_C:
                 if not em_pausa:
                     camera_barco.alternar()
+                    interface.aviso(Idioma.t(camera_barco.nome_modo()) + "  [C]")
             KEY_B:
                 if not em_pausa:
                     interface.aviso(pesca.trocar_isca())
@@ -509,27 +564,23 @@ func _unhandled_input(event: InputEvent) -> void:
                     interface.aviso(Idioma.t("O tempo avança: %s (%s).") % [clima.texto_hora(), Idioma.t(clima.nome_do_momento())])
             KEY_M:
                 interface.aviso(Idioma.t("Carta náutica aberta. [M] fecha.") if interface.alternar_mapa() else Idioma.t("Carta náutica fechada."))
-            KEY_F6:
-                if ModoDev.ligado():
-                    interface.aviso(Idioma.t("Estado do mar: %s. (F6 para alternar)") % Idioma.t(oceano.alternar_estado()))
-            KEY_F7:
-                if ModoDev.ligado():
-                    if clima.modo_clima != 0:
-                        clima.definir_clima(0)
-                    interface.aviso(oceano.testar_tempestade())
             KEY_F4:
                 if ModoDev.ligado():
                     _diagnostico_navegacao()
             KEY_L:
                 alternar_luz()
+            KEY_K:
+                alternar_luz_interna()
+            KEY_Y:
+                alternar_luz_painel()
             KEY_H:
                 buzinar()
             KEY_G:
                 if not em_pausa and assombro != null:
                     assombro.tocar_sino()
-            KEY_K:
-                if ModoDev.ligado():
-                    interface.aviso(Idioma.t("Clima: %s. [K] alternar") % Idioma.t(clima.alternar_clima()))
+            KEY_O:
+                if not em_pausa:
+                    alternar_ancora()
             KEY_R:
                 if relogio - pedido_reinicio <= 2.5:
                     pedido_reinicio = -10.0
@@ -537,6 +588,29 @@ func _unhandled_input(event: InputEvent) -> void:
                 else:
                     pedido_reinicio = relogio
                     interface.aviso(Idioma.t("Reiniciar a viagem? Pressione R de novo para confirmar."))
+
+## F5 barcos fantasmas, F6 clima, F7 temporal, F8 bruma (modo de teste).
+func _tecla_de_teste(k: int) -> void:
+    match k:
+        KEY_F5:
+            var n: int = fantasmas.invocar_teste(3) if fantasmas != null else 0
+            if n > 0:
+                interface.aviso(Idioma.t("Barcos fantasmas por perto: %d (somem em ~1 min). [F5]") % n)
+            else:
+                interface.aviso(Idioma.t("Perto demais da costa: os barcos fantasmas só aparecem a mais de 70 m dela. [F5]"))
+        KEY_F6:
+            interface.aviso(Idioma.t("Clima: %s. [F6] alternar") % Idioma.t(clima.alternar_clima()))
+        KEY_F7:
+            if clima.modo_clima != 0:
+                clima.definir_clima(0)
+            interface.aviso(Idioma.t(oceano.testar_tempestade()) + "  [F7]")
+        KEY_F8:
+            if int(clima.modo_clima) == 5:
+                clima.definir_clima(0)
+                interface.aviso(Idioma.t("Bruma desligada (clima automático). [F8]"))
+            else:
+                clima.definir_clima(5)
+                interface.aviso(Idioma.t("Bruma ligada: ela fecha em alguns segundos. [F8]"))
 
 func _diagnostico_navegacao() -> void:
     var pos: Vector3 = barco.global_position
@@ -552,15 +626,126 @@ func buzinar() -> void:
     if som != null and not som.tocando("buzina"):
         som.tocar("buzina", -3.0, randf_range(0.98, 1.02))
 
-func alternar_luz() -> void:
-    if not luz_ligada and assombro != null and Assombro.LIGADO and assombro.oleo <= 0.0:
+## [L] luzes de fora, [K] luz de dentro, [Y] luz do painel. À noite a escolha vale para as próximas noites.
+func _sem_oleo() -> bool:
+    if assombro != null and Assombro.LIGADO and assombro.oleo <= 0.0:
         interface.aviso(Idioma.t("A lanterna está sem óleo. Compre no cais (aba Noite)."))
+        return true
+    return false
+
+func alternar_luz() -> void:
+    if not luz_externa and _sem_oleo():
         return
-    luz_ligada = not luz_ligada
-    interface.aviso(Idioma.t("Lanterna do barco ligada. [L]") if luz_ligada else Idioma.t("Lanterna do barco desligada. [L]"))
+    luz_externa = not luz_externa
+    if luzes_auto:
+        noite_externa = luz_externa
+    interface.aviso(Idioma.t("Luzes de fora acesas (holofotes e convés). [L]") if luz_externa else Idioma.t("Luzes de fora apagadas. [L]"))
+
+func alternar_luz_interna() -> void:
+    if not luz_interna and _sem_oleo():
+        return
+    luz_interna = not luz_interna
+    if luzes_auto:
+        noite_interna = luz_interna
+    interface.aviso(Idioma.t("Luz da cabine acesa. [K]") if luz_interna else Idioma.t("Luz da cabine apagada. [K]"))
+
+func alternar_luz_painel() -> void:
+    luz_painel = not luz_painel
+    if luzes_auto:
+        noite_painel = luz_painel
+    interface.aviso(Idioma.t("Luz do painel acesa. [Y]") if luz_painel else Idioma.t("Luz do painel apagada. [Y]"))
+
+func _acender_da_noite() -> void:
+    luz_externa = noite_externa
+    luz_interna = noite_interna
+    luz_painel = noite_painel
+
+## As peças de luz do modelo (luz_verde, luz_vermelha e luz_quente, a branca do mastro) passam a acender e apagar
+## com as luzes de navegação, e as de bordo ganham uma luz pequena que tinge o convés.
+func _preparar_luzes_navegacao() -> void:
+    var vistos := {}
+    for mi in barco.balanceio.find_children("*", "MeshInstance3D", true, false):
+        var m: MeshInstance3D = mi
+        if m.mesh == null:
+            continue
+        for i in m.mesh.get_surface_count():
+            var mat := m.get_active_material(i) as BaseMaterial3D
+            if mat == null or vistos.has(mat) or not String(mat.resource_name) in ["luz_verde", "luz_vermelha", "luz_quente"]:
+                continue
+            vistos[mat] = true
+            mat.emission_enabled = true
+            _mats_sinal.append([mat, maxf(mat.emission_energy_multiplier, 1.0) * 2.5])
+            mat.emission_energy_multiplier = 0.0
+    for lado in [[Vector3(0.95, 2.17, -1.30), Color(0.25, 1.0, 0.40)], [Vector3(-0.95, 2.17, -1.30), Color(1.0, 0.18, 0.12)]]:
+        var o := OmniLight3D.new()
+        o.position = lado[0]
+        o.light_color = lado[1]
+        o.omni_range = 2.4
+        o.omni_attenuation = 1.6
+        o.light_energy = 0.0
+        o.shadow_enabled = false
+        o.light_specular = 0.2
+        barco.balanceio.add_child(o)
+        _luzes_bordo.append(o)
+
+func _atualizar_luzes(escuro: float, delta: float) -> void:
+    var escuro_agora: bool = escuro > (0.22 if luzes_auto else 0.32)       # folga: não pisca no limiar
+    if not _luz_auto_pronta:
+        _luz_auto_pronta = iniciado
+        luzes_auto = escuro_agora
+        if escuro_agora and not luz_ligada and not luz_painel and not iniciado:
+            _acender_da_noite()
+    elif escuro_agora != luzes_auto:
+        luzes_auto = escuro_agora
+        if escuro_agora:
+            _acender_da_noite()
+            if not no_titulo:
+                interface.aviso(Idioma.t("Escureceu: as luzes do barco acenderam sozinhas. [L] fora, [K] dentro, [Y] painel."))
+        elif luz_externa or luz_interna or luz_painel:
+            luz_externa = false
+            luz_interna = false
+            luz_painel = false
+            if not no_titulo:
+                interface.aviso(Idioma.t("Clareou: as luzes do barco apagaram sozinhas."))
+    var lanterna: bool = assombro.lanterna_acesa() if assombro != null else luz_ligada     # óleo e falhas (v0.8.7)
+    var passo: float = 1.0 - exp(-7.0 * delta)
+    _forca_sinal = lerpf(_forca_sinal, 1.0 if (luzes_auto or luz_ligada) else 0.0, passo)
+    _forca_holo = lerpf(_forca_holo, 1.0 if (luz_externa and lanterna) else 0.0, passo)
+    _forca_int = lerpf(_forca_int, 1.0 if (luz_interna and lanterna) else 0.0, passo)
+    var luz_dia: float = maxf(escuro, 0.35)       # de dia (ligadas à mão) brilham menos: o sol apaga
+    luz_barco.light_energy = 2.2 * luz_dia * _forca_holo      # a lanterna do convés vai com as de fora
+    barco.definir_holofotes(luz_dia * _forca_holo)
+    for par in _mats_sinal:
+        (par[0] as BaseMaterial3D).emission_energy_multiplier = float(par[1]) * _forca_sinal * maxf(escuro, 0.5)
+    # a luz de bordo atravessa a parede da cabine (sem sombra): de dentro só se veem as lentes acesas
+    var de_dentro: bool = camera_barco != null and camera_barco.cabine and not camera_barco._forcar_fora()
+    for o in _luzes_bordo:
+        (o as OmniLight3D).light_energy = 0.9 * _forca_sinal * escuro
+        (o as OmniLight3D).visible = _forca_sinal * escuro > 0.01 and not de_dentro
+
+## TESTE: âncora [O]. Só com o barco quase parado e com fundo ao alcance do cabo (até 60 m).
+const FUNDO_MAX_ANCORA := 60.0
+var _aviso_ancora_t: float = 0.0
+func alternar_ancora() -> void:
+    if atracado:
+        return
+    if barco.ancorado:
+        barco.recolher_ancora()
+        interface.aviso(Idioma.t("Âncora recolhida. Pode navegar."))
+        return
+    if barco.nos() > 3.0:
+        interface.aviso(Idioma.t("Rápido demais para lançar a âncora: diminua a marcha (até 3 nós)."))
+        return
+    var fundo: float = -altura_terra(barco.global_position)
+    if fundo > FUNDO_MAX_ANCORA or fundo > 90.0:
+        interface.aviso(Idioma.t("Fundo demais aqui: o cabo da âncora não alcança (máximo %d m).") % int(FUNDO_MAX_ANCORA))
+        return
+    barco.lancar_ancora()
+    interface.aviso(Idioma.t("Âncora no fundo, a %d m. O barco fica aqui. [O] recolhe.") % maxi(1, int(round(fundo))))
 
 ## O barco nasce ao lado da ponta do cais da Vila do Porto, de proa para o mar (viagem nova e reinicio).
 func posicionar_no_cais() -> void:
+    barco.recolher_ancora()
     var partida: Dictionary = ilha.posicao_de_partida()
     barco.global_position = partida["pos"]
     barco.rotation = Vector3(0.0, float(partida["giro"]), 0.0)
@@ -665,7 +850,13 @@ func reiniciar() -> void:
         baleias.reiniciar()
     fauna_costeira.reiniciar()
     interface.mapa.tem_marcador = false
-    luz_ligada = true
+    luz_externa = false                # recomeça de dia: o automático acende ao escurecer
+    luz_interna = false
+    luz_painel = false
+    noite_externa = true
+    noite_interna = true
+    noite_painel = true
+    _luz_auto_pronta = false
     som.navegando = true
     pesca.resetar()
     camera_barco.resetar()
@@ -729,6 +920,20 @@ func caixas_cais(pos: Vector3, raio: float) -> Array:
     return lista
 
 ## Altura do chão (m) neste ponto, olhando todas as ilhas. Negativa = fundo do mar.
+## TESTE (15/12): o que a sonda da cabine mostra (m). Perto das ilhas é o fundo de verdade; em mar aberto o terreno é
+## plano a -30 m, então a sonda acrescenta um relevo suave (30 a 52 m) só para a leitura (nada mais usa isso).
+var _ruido_fundo: FastNoiseLite = null
+func profundidade_em(pos: Vector3) -> float:
+    var h: float = altura_terra(pos)
+    var p: float = maxf(0.0, -h)
+    if h <= -29.5:
+        if _ruido_fundo == null:
+            _ruido_fundo = FastNoiseLite.new()
+            _ruido_fundo.seed = 1412
+            _ruido_fundo.frequency = 0.0025
+        p = 30.0 + 22.0 * clampf(_ruido_fundo.get_noise_2d(pos.x, pos.z) * 0.5 + 0.5, 0.0, 1.0)
+    return p
+
 func altura_terra(pos: Vector3) -> float:
     var h := -99.0
     for i in ilhas:
@@ -864,6 +1069,7 @@ func atracar() -> void:
         interface.aviso(Idioma.t("Devagar! Reduza para 5 nós ou menos para atracar."))
         return
     atracado = true
+    barco.recolher_ancora()
     barco.ativo = false
     barco.velocidade = 0.0
     pesca.ativo = false
@@ -1324,9 +1530,7 @@ func atualizar_interface() -> void:
         return
     clima.correndo = iniciado and not em_pausa and not atracado and not graficos.esta_aberto()
     var escuro: float = clima.escuridao()             # v0.7.9: noite ou tempestade (antes só a noite)
-    var acesa: bool = assombro.lanterna_acesa() if assombro != null else luz_ligada     # v0.8.7: óleo e falhas na noite
-    luz_barco.light_energy = 2.2 * escuro if acesa else 0.0
-    barco.definir_holofotes(maxf(escuro, 0.35) if acesa else 0.0)
+    _atualizar_luzes(escuro, get_process_delta_time())
     ilha = _ilha_do_cais_mais_perto()
     for i in ilhas:
         i.acender(escuro)
@@ -1336,6 +1540,8 @@ func atualizar_interface() -> void:
     _atualizar_bruma_local()
     cardumes.bruma = clima.bruma_densa()
     interface.hud.instavel = 0.0 if clima.bruma_mansa else clima.bruma * clima.bruma_local
+    if tempestade != null:                         # raio perto: radar e bússola falham um instante
+        interface.hud.instavel = maxf(interface.hud.instavel, tempestade.interferencia())
     interface.hud.hora = clima.texto_hora()
     interface.hud.noite = escuro
     interface.hud.radar_alvos = cardumes.relativos(barco) + (fantasmas.radar() if fantasmas != null else [])
@@ -1363,5 +1569,6 @@ func atualizar_interface() -> void:
     interface.hud.missao_feita = missoes.terminou()
     interface.hud.combustivel = barco.combustivel / barco.tanque
     interface.hud.litros = barco.combustivel
+    interface.hud.na_cabine = camera_barco != null and camera_barco.cabine and not camera_barco._forcar_fora()
     interface.atualizar(barco.nos(), barco.rumo(), barco.distancia_percorrida, pesca.num_peixes, porao.peso_total(), pesca.status(), objetivo_cumprido,
             clampf(absf(barco.velocidade) / barco.velocidade_maxima, 0.0, 1.0), pesca.estado != pesca.Estado.PRONTO)

@@ -83,10 +83,25 @@ func _process(delta: float) -> void:
         if pode and _espera_miragem <= 0.0 and _miragens.size() < max_miragens:
             _espera_miragem = randf_range(16.0, 36.0) * pressa
             _nascer_miragem()
-    _mover_vultos(delta, (bruma < 0.35 and assombro < 0.25) or mar_aberto < 0.25)
+    var teste: bool = _tempo < _teste_ate
+    _mover_vultos(delta, not teste and ((bruma < 0.35 and assombro < 0.25) or mar_aberto < 0.25))
     _mover_miragens(delta, bruma < 0.35 or mar_aberto < 0.25)
 
 # ---------------------------------------------------------------- vultos (3D)
+
+## TESTE (15/12): F5 chama alguns barcos fantasmas agora, com qualquer tempo; eles ficam ~70 s mesmo sem bruma.
+## Devolve quantos nasceram (perto da costa não nasce nenhum).
+var _teste_ate: float = -1.0
+func invocar_teste(quantos: int = 3) -> int:
+    var antes: int = _vultos.size()
+    for i in quantos:
+        _nascer_vulto()
+    var n: int = _vultos.size() - antes
+    if n > 0:
+        _teste_ate = _tempo + 70.0
+        for v in _vultos.slice(antes):
+            v["vida"] = maxf(float(v["vida"]), 70.0)
+    return n
 
 func _nascer_vulto() -> void:
     var p0: Vector3 = barco.global_position

@@ -55,7 +55,8 @@ static func salvar(jogo: Node) -> bool:
     var dados := {
         "versao": VERSAO, "jogo": String(ProjectSettings.get_setting("application/config/version", "")), "dinheiro": jogo.dinheiro, "hora": jogo.clima.hora, "dias": jogo.clima.dias,
         "objetivo_cumprido": jogo.objetivo_cumprido, "ja_vendeu": jogo.ja_vendeu, "num_peixes": jogo.pesca.num_peixes,
-        "luz_ligada": jogo.luz_ligada, "clima_modo": jogo.clima.modo_clima,
+        "luz_ligada": jogo.luz_ligada, "luz_externa": jogo.luz_externa, "luz_interna": jogo.luz_interna, "luz_painel": jogo.luz_painel,
+        "noite_externa": jogo.noite_externa, "noite_interna": jogo.noite_interna, "noite_painel": jogo.noite_painel, "clima_modo": jogo.clima.modo_clima,
         "isca": jogo.pesca.tipo_isca, "profundidade": jogo.pesca.profundidade,
         "iscas_camarao": jogo.pesca.iscas_camarao, "iscas_lula": jogo.pesca.iscas_lula,
         "linha_nivel": jogo.pesca.linha_nivel, "desgaste_linha": jogo.pesca.desgaste_linha, "tecnica": jogo.pesca.tecnica,
@@ -105,7 +106,21 @@ static func carregar(jogo: Node) -> bool:
     jogo.clima.dias = maxi(0, int(d.get("dias", 0)))
     jogo.objetivo_cumprido = bool(d.get("objetivo_cumprido", false))
     jogo.ja_vendeu = bool(d.get("ja_vendeu", false))
-    jogo.luz_ligada = bool(d.get("luz_ligada", true))
+    if d.has("luz_externa"):                       # TESTE (15/12): três interruptores
+        jogo.luz_externa = bool(d["luz_externa"])
+        jogo.luz_interna = bool(d.get("luz_interna", false))
+        jogo.luz_painel = bool(d.get("luz_painel", false))
+        jogo.noite_externa = bool(d.get("noite_externa", true))
+        jogo.noite_interna = bool(d.get("noite_interna", true))
+        jogo.noite_painel = bool(d.get("noite_painel", true))
+    elif d.has("estagio_luz"):                     # v14 (estágios do L)
+        var e: int = int(d["estagio_luz"])
+        jogo.luz_externa = e >= 1
+        jogo.luz_interna = e >= 2
+        jogo.luz_painel = e >= 1
+    else:
+        jogo.luz_ligada = bool(d.get("luz_ligada", true))
+    jogo._luz_auto_pronta = false
     jogo.clima.definir_clima(int(d.get("clima_modo", 0)))
     jogo.pesca.num_peixes = maxi(0, int(d.get("num_peixes", 0)))
     jogo.pesca.tipo_isca = clampi(int(d.get("isca", 0)), 0, jogo.pesca.ISCAS.size() - 1)

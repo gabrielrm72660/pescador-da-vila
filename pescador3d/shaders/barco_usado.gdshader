@@ -22,6 +22,9 @@ uniform float linha_dagua = 0.03;
 uniform float semente = 0.0;
 
 varying vec3 p_obj;
+// TESTE (cabine): pilotando de dentro, a casca de fora da cabine some perto dos olhos (scripts/camera_barco.gd)
+global uniform float cabine_raio;
+varying vec3 p_mundo_cab;
 varying vec3 n_obj;
 
 float hash(vec2 p) {
@@ -47,11 +50,13 @@ float fbm(vec2 p) {
 }
 
 void vertex() {
+    p_mundo_cab = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	p_obj = VERTEX;
 	n_obj = NORMAL;
 }
 
 void fragment() {
+    if (cabine_raio > 0.0 && length(p_mundo_cab - CAMERA_POSITION_WORLD) < cabine_raio) { discard; }
 	vec3 c = cor.rgb;
 	if (tem_textura) {
 		c *= texture(tex_albedo, UV).rgb;

@@ -8,6 +8,8 @@ extends CanvasLayer
 ## volumétrica só existem no renderizador Forward+ (o do projeto).
 
 const ARQUIVO := "user://pescador_cinema.json"
+const T = preload("res://scripts/idioma.gd")     # TESTE (15/12): o painel virou "Opções avançadas" e fala inglês/espanhol
+var _lingua_painel: String = ""
 const PINTURA := preload("res://shaders/pintura_pos.gdshader")
 const TONEMAPS := [Environment.TONE_MAPPER_FILMIC, Environment.TONE_MAPPER_ACES, Environment.TONE_MAPPER_AGX, Environment.TONE_MAPPER_REINHARDT]
 const RECURSOS := ["sdfgi", "ssil", "ssr", "nevoa_vol", "dof", "pintura"]
@@ -16,7 +18,7 @@ const LARGURA := 430.0
 ## t = tipo (titulo, bool, opcao, slider) · k = chave · r = rótulo · d = padrão · min/max/p = faixa e passo · o = opções
 ## Os padrões reproduzem o visual atual do jogo: ligar o Cinema sem mexer em nada não muda a imagem.
 const ESQUEMA := [
-    {"k": "ligado", "t": "bool", "r": "CINEMA LIGADO", "d": true},
+    {"k": "ligado", "t": "bool", "r": "OPÇÕES AVANÇADAS LIGADAS", "d": true},
     {"t": "titulo", "r": "LUZ GLOBAL E SOMBREAMENTO (Forward+)"},
     {"k": "sdfgi", "t": "bool", "r": "Luz global SDFGI (a luz rebate nas ilhas)", "d": false},
     {"k": "sdfgi_qualidade", "t": "opcao", "r": "SDFGI qualidade", "o": ["Baixa", "Média", "Alta"], "d": 1},
@@ -44,7 +46,7 @@ const ESQUEMA := [
     {"k": "dof_transicao", "t": "slider", "r": "Transição do foco (m)", "min": 20, "max": 800, "p": 10, "d": 340},
     {"k": "dof_quantidade", "t": "slider", "r": "Desfoque", "min": 0.01, "max": 0.4, "p": 0.01, "d": 0.07},
     {"t": "titulo", "r": "COR E BRILHO"},
-    {"k": "tonemap", "t": "opcao", "r": "Curva de tom", "o": ["Filmic (atual)", "ACES", "AgX", "Reinhard"], "d": 2},
+    {"k": "tonemap", "t": "opcao", "r": "Curva de tom", "o": ["Filmic (padrão)", "ACES", "AgX", "Reinhard"], "d": 2},
     {"k": "exposicao", "t": "slider", "r": "Exposição", "min": 0.5, "max": 1.8, "p": 0.05, "d": 0.75},
     {"k": "branco", "t": "slider", "r": "Ponto branco (não vale para AgX)", "min": 0.8, "max": 4.0, "p": 0.05, "d": 1.4},
     {"k": "brilho", "t": "slider", "r": "Brilho", "min": 0.7, "max": 1.3, "p": 0.01, "d": 0.89},
@@ -156,17 +158,16 @@ func esta_aberto() -> bool:
     return _painel != null and _painel.visible
 
 func alternar() -> void:
+    if not _painel.visible and _lingua_painel != T.lingua:     # trocou o idioma: refaz os textos
+        _reconstruir()
     _painel.visible = not _painel.visible
     if _opcoes != null:
         _opcoes._medir(_painel.visible or _opcoes.mostrar_fps)
     if not _painel.visible:
         _salvar()
 
-func _input(event: InputEvent) -> void:
-    if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F11 \
-            and preload("res://scripts/modo_dev.gd").ligado():          # v0.9.16: só no modo de teste
-        alternar()
-        get_viewport().set_input_as_handled()
+func _input(_event: InputEvent) -> void:
+    pass    # TESTE (15/12): o F11 saiu; abre por Opções > Gráficos > Opções avançadas
 
 # ---------------------------------------------------------------------------------------------------------------- aplicação
 
@@ -342,8 +343,8 @@ func _process(delta: float) -> void:
         var txt: String = ("%.1f ms" % gpu) if gpu > 0.0 else "n/d"
         var teto: String = ""
         if gpu > 0.0:
-            teto = "  ·  cabe em %d FPS" % int(1000.0 / (gpu * 1.12))
-        _gpu_label.text = "GPU %s%s  ·  FPS %d  ·  %s" % [txt, teto, Engine.get_frames_per_second(), _opcoes.NOMES[clampi(_opcoes.qualidade, 0, 3)]]
+            teto = "  ·  " + T.t("cabe em %d FPS") % int(1000.0 / (gpu * 1.12))
+        _gpu_label.text = "GPU %s%s  ·  FPS %d  ·  %s" % [txt, teto, Engine.get_frames_per_second(), T.t(_opcoes.NOMES[clampi(_opcoes.qualidade, 0, 3)])]
 
 # --------------------------------------------------------------------------------------------------------------- salvar
 
@@ -379,7 +380,15 @@ func _estilo(cor: Color) -> StyleBoxFlat:
     s.set_corner_radius_all(8)
     return s
 
+func _reconstruir() -> void:
+    if _painel != null:
+        _painel.queue_free()
+    _ctl.clear()
+    _construir()
+
 func _construir() -> void:
+    _lingua_painel = T.lingua
+    var dev: bool = preload("res://scripts/modo_dev.gd").ligado()
     _painel = PanelContainer.new()
     _painel.anchor_left = 1.0
     _painel.anchor_right = 1.0
@@ -391,6 +400,10 @@ func _construir() -> void:
     _painel.offset_bottom = -12.0
     _painel.mouse_filter = Control.MOUSE_FILTER_STOP
     _painel.add_theme_stylebox_override("panel", _estilo(Color(0.035, 0.09, 0.13, 0.93)))
+    if T.lingua == "zh" and ResourceLoader.exists("res://assets/fontes/NotoSansSC-Regular-subset.otf"):
+        var tema := Theme.new()                     # a fonte padrão do Godot não tem os ideogramas
+        tema.default_font = load("res://assets/fontes/NotoSansSC-Regular-subset.otf")
+        _painel.theme = tema
     _painel.visible = false
     add_child(_painel)
     var margem := MarginContainer.new()
@@ -401,7 +414,7 @@ func _construir() -> void:
     coluna.add_theme_constant_override("separation", 6)
     margem.add_child(coluna)
     var titulo := Label.new()
-    titulo.text = "PAINEL CINEMA  [F11]"
+    titulo.text = T.t("OPÇÕES AVANÇADAS")
     titulo.add_theme_font_size_override("font_size", 20)
     coluna.add_child(titulo)
     _gpu_label = Label.new()
@@ -410,7 +423,7 @@ func _construir() -> void:
     _gpu_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.62))
     coluna.add_child(_gpu_label)
     var dica := Label.new()
-    dica.text = "Use com qualidade Ultra. Mexeu em algo, o Cinema liga sozinho. Os padrões reproduzem o visual atual."
+    dica.text = T.t("Use com qualidade Ultra. Mexeu em algo, estas opções ligam sozinhas. Os padrões reproduzem o visual atual.")
     dica.add_theme_font_size_override("font_size", 12)
     dica.add_theme_color_override("font_color", Color(0.60, 0.81, 0.82))
     dica.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -419,7 +432,7 @@ func _construir() -> void:
     presets.add_theme_constant_override("separation", 4)
     coluna.add_child(presets)
     for par in [["Desligar", {}], ["Leve", PRESET_LEVE], ["Cheio", PRESET_CHEIO], ["Hora dourada", PRESET_DOURADA]]:
-        var b := _botao(par[0])
+        var b := _botao(T.t(par[0]))
         var dados: Dictionary = par[1]
         var nome: String = par[0]
         b.pressed.connect(func(): _preset(nome, dados))
@@ -438,24 +451,26 @@ func _construir() -> void:
     var acoes := HBoxContainer.new()
     acoes.add_theme_constant_override("separation", 4)
     coluna.add_child(acoes)
-    var copiar := _botao("Copiar")
+    var copiar := _botao(T.t("Copiar"))
     copiar.pressed.connect(func():
         DisplayServer.clipboard_set(_texto_config())
-        _dizer("Configuração copiada: cole (Ctrl+V) na conversa."))
-    var salvar := _botao("Salvar")
+        _dizer(T.t("Configuração copiada: cole (Ctrl+V) na conversa.")))
+    var salvar := _botao(T.t("Salvar"))
     salvar.pressed.connect(func():
         _salvar()
-        _dizer("Salvo em " + ProjectSettings.globalize_path(ARQUIVO)))
-    var medir := _botao("Medir custo")
-    medir.tooltip_text = "Mede em ms de GPU quanto cada recurso do Cinema soma ao Ultra, nas 4 vistas (~1,5 min)."
+        _dizer(T.t("Salvo em ") + ProjectSettings.globalize_path(ARQUIVO)))
+    var medir := _botao(T.t("Medir custo"))
+    medir.tooltip_text = T.t("Mede em ms de GPU quanto cada recurso destas opções soma ao Ultra, nas 4 vistas (~1,5 min).")
     medir.pressed.connect(func():
         alternar()
         _opcoes.iniciar_bancada("cinema"))
-    var fechar := _botao("Fechar")
+    var fechar := _botao(T.t("Fechar"))
     fechar.pressed.connect(alternar)
     for b in [copiar, salvar, medir, fechar]:
         b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         acoes.add_child(b)
+    copiar.visible = dev                  # copiar a configuração e medir o custo são ferramentas de ajuste
+    medir.visible = dev
     _estado = Label.new()
     _estado.add_theme_font_size_override("font_size", 12)
     _estado.add_theme_color_override("font_color", Color(0.60, 0.81, 0.82))
@@ -486,7 +501,7 @@ func _linha(pai: Control, it: Dictionary) -> void:
     var tipo: String = it["t"]
     if tipo == "titulo":
         var t := Label.new()
-        t.text = it["r"]
+        t.text = T.t(it["r"])
         t.add_theme_font_size_override("font_size", 13)
         t.add_theme_color_override("font_color", Color(0.95, 0.80, 0.45))
         pai.add_child(t)
@@ -497,7 +512,7 @@ func _linha(pai: Control, it: Dictionary) -> void:
     pai.add_child(caixa)
     if tipo == "bool":
         var c := CheckButton.new()
-        c.text = it["r"]
+        c.text = T.t(it["r"])
         c.focus_mode = Control.FOCUS_NONE
         c.add_theme_font_size_override("font_size", 13)
         c.button_pressed = bool(p[k])
@@ -507,7 +522,7 @@ func _linha(pai: Control, it: Dictionary) -> void:
         _ctl[k] = {"no": c, "tipo": tipo}
         return
     var rot := Label.new()
-    rot.text = it["r"]
+    rot.text = T.t(it["r"])
     rot.custom_minimum_size = Vector2(175, 0)
     rot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     rot.add_theme_font_size_override("font_size", 12)
@@ -516,7 +531,7 @@ func _linha(pai: Control, it: Dictionary) -> void:
         var o := OptionButton.new()
         o.add_theme_font_size_override("font_size", 12)
         for nome in it["o"]:
-            o.add_item(nome)
+            o.add_item(T.t(nome))
         o.select(int(p[k]))
         o.focus_mode = Control.FOCUS_NONE
         o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -582,4 +597,4 @@ func _preset(nome: String, dados: Dictionary) -> void:
     p["ligado"] = nome != "Desligar"
     _sincronizar()
     _opcoes.aplicar()
-    _dizer("Preset \"%s\". Ajuste à vontade; Copiar manda a configuração." % nome)
+    _dizer(T.t("Estilo \"%s\". Ajuste à vontade.") % T.t(nome))

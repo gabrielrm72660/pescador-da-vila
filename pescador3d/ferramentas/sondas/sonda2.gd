@@ -21,8 +21,15 @@ func info(rot: String) -> void:
 	var pr := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 	var ob := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)
 	print("INFO %s draws=%d prims=%d objs=%d nos=%d proc_ms=%.1f" % [rot, dc, pr, ob, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0])
+## v0.9.19: o jogo abre com a conversa do Seu Jacinto; com ela aberta a pesca fica desligada (pode_navegar).
+func _fechar_dialogos() -> void:
+	for n in root.find_children("*", "", true, false):
+		if n.has_method("_encerrar") and n.get_script() != null and String(n.get_script().resource_path).ends_with("dialogo.gd"):
+			n.call("_encerrar")
 func _process(_d: float) -> bool:
 	q += 1
+	if q >= 4 and q <= 14:
+		_fechar_dialogos()
 	var b: Vector3 = jogo.barco.global_position
 	var ilha = jogo.ilha
 	if q == 3:

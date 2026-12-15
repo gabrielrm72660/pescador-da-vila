@@ -12,6 +12,8 @@ uniform vec3 cor_nuvem_sombra : source_color = vec3(0.44, 0.31, 0.50);
 uniform float quantidade_nuvens : hint_range(0.0, 1.0, 0.01) = 0.55;
 uniform float tamanho_sol : hint_range(0.5, 4.0, 0.1) = 1.0;
 uniform float estrelas : hint_range(0.0, 1.0, 0.01) = 0.0;      // 1 = noite fechada (e o sol vira lua)
+uniform float clarao = 0.0;                                       // TESTE (14/12): relampago (scripts/tempestade.gd)
+uniform vec3 dir_clarao = vec3(0.0, 0.0, -1.0);
 
 float sorte(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -65,6 +67,10 @@ void sky() {
         vec3 cor_baixa = mix(cor_nuvem_luz, cor_nuvem_sombra, 0.25 + miolo_b * 0.6);
         cor_baixa = mix(cor_baixa, cor_sol, pow(para_o_sol, 3.0) * 0.6);
         cor = mix(cor, cor_baixa, baixa * 0.9);
+        if (clarao > 0.001) {                                         // relampago: as nuvens acendem por dentro
+            float foco = 0.30 + 0.70 * pow(max(dot(normalize(vec3(d.x, 0.0, d.z) + vec3(0.0001, 0.0, 0.0)), dir_clarao), 0.0), 3.0);
+            cor += vec3(0.62, 0.70, 0.92) * clarao * foco * (0.18 + 0.9 * max(nuvem, baixa) + 0.3 * miolo);
+        }
     }
 
     float raio = 0.99985 - 0.0003 * tamanho_sol;                      // o disco do sol

@@ -20,6 +20,8 @@ var _contador: Label
 var _alfa: float = 0.0
 var _desligado: bool = false
 var _pegou_um: bool = false
+var _manual: bool = false            # TESTE (15/12): religado pelo F1 depois das missões: conta os próprios peixes
+var _manual_peixes: int = 0
 
 func construir(jogo_: Node) -> void:
 	jogo = jogo_
@@ -87,7 +89,7 @@ func _frase() -> String:
 		ANEL:
 			return T.t("Um ponteiro gira no anel: aperte %s quando ele passar na faixa verde. O miolo dourado vale o dobro.") % _k("pescar")
 		MAIS:
-			return T.t("Fisgou! O Jacinto pediu três peixes: pesque mais (%d/3).") % mini(int(jogo.missoes.progresso), 3)
+			return T.t("Fisgou! O Jacinto pediu três peixes: pesque mais (%d/3).") % mini(_manual_peixes if _manual else int(jogo.missoes.progresso), 3)
 		VOLTAR:
 			return T.t("Hora de vender. Siga a âncora no radar até a ponta do cais, devagar.")
 		ATRACAR:
@@ -102,8 +104,11 @@ func _process(delta: float) -> void:
 		return
 	var mostrar: bool = bool(jogo.iniciado) and not bool(jogo.em_pausa) and not jogo.interface.dialogo_ativo() \
 			and not jogo.interface.caderno_aberto() and not jogo.interface.final_ativo
-	if int(jogo.missoes.indice) >= 2:                        # já vendeu: acabou o tutorial
+	if not _manual and int(jogo.missoes.indice) >= 2:        # já vendeu: acabou o tutorial
 		_concluir()
+		return
+	if _manual and passo == VENDER and jogo.porao != null and float(jogo.porao.peso_total()) <= 0.01:
+		_concluir()                                          # religado: vendeu de novo, acabou
 		return
 	_avancar()
 	_alfa = move_toward(_alfa, 1.0 if mostrar and passo != FIM else 0.0, delta * 3.0)
@@ -119,7 +124,7 @@ func _avancar() -> void:
 	var cardumes: Node = jogo.cardumes
 	var indice: int = int(jogo.missoes.indice)
 	# a primeira missão (3 peixes) já terminou: o resto é voltar e vender
-	if indice >= 1 or int(jogo.missoes.progresso) >= 3:
+	if (not _manual and (indice >= 1 or int(jogo.missoes.progresso) >= 3)) or (_manual and _manual_peixes >= 3):
 		if bool(jogo.atracado):
 			passo = VENDER
 		elif jogo.ilha != null and jogo.ilha.pode_atracar(b.global_position):
@@ -133,7 +138,7 @@ func _avancar() -> void:
 	if pesca.estado == pesca.Estado.PUXANDO:
 		passo = ANEL
 		return
-	if _pegou_um or int(jogo.missoes.progresso) > 0:
+	if _pegou_um or (not _manual and int(jogo.missoes.progresso) > 0):
 		passo = MAIS
 		return
 	if passo == SAIR:
@@ -153,6 +158,22 @@ func _avancar() -> void:
 ## Chamado por jogo.gd quando um peixe sobe.
 func pescou() -> void:
 	_pegou_um = true
+	_manual_peixes += 1
+
+## TESTE (15/12): F1 dispensa o tutorial ou o traz de volta (do começo: sair do cais, pescar 3, vender).
+func alternar() -> String:
+	if not _desligado:
+		_concluir()
+		return T.t("Tutorial dispensado. [F1] traz de volta.")
+	_desligado = false
+	_manual = int(jogo.missoes.indice) >= 2
+	_manual_peixes = 0
+	comecar()
+	var cfg := ConfigFile.new()
+	cfg.load(ARQ)
+	cfg.set_value("geral", "tutorial_feito", false)
+	cfg.save(ARQ)
+	return T.t("Tutorial ligado de novo. [F1] dispensa.")
 
 func _concluir() -> void:
 	if _desligado:

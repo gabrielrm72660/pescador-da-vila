@@ -24,6 +24,7 @@ var mostrar_fps: bool = false
 var tela_cheia: bool = true     # v0.5.8: Opções > Gráficos > Tela (janela ou tela cheia)
 var vsync: bool = false           # trava o FPS na taxa do monitor; desligue (com "Sem limite") para medir a capacidade real
 var fsr: int = 0                  # v0.9.2: índice em FSR_NOMES
+var claroes: int = 0              # TESTE (14/12): clarões dos raios: 0 Normais, 1 Suaves, 2 Desligados (fotossensibilidade)
 var placa_detectada: String = ""  # v0.9.2: o que a detecção da placa decidiu (aparece em Opções > Gráficos)
 var _fsr_opcao: OptionButton
 var _vsync_opcao: CheckButton
@@ -96,11 +97,8 @@ func alternar() -> void:
 
 func _input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo:
-        if event.physical_keycode == KEY_F10 and ModoDev.ligado():
-            if _bancada == null:
-                alternar()
-            get_viewport().set_input_as_handled()
-        elif event.physical_keycode == KEY_F3:
+        # TESTE (15/12): F10 desligado (pedido do Gabriel); o painel abre pelo ";" (Painel gráfico)
+        if event.physical_keycode == KEY_F3:
             alternar_fps()
             get_viewport().set_input_as_handled()
         elif event.physical_keycode == KEY_F2 and ModoDev.ligado():
@@ -240,13 +238,13 @@ func _construir() -> void:
         _salvar())
     coluna.add_child(_vsync_opcao)
     var cinema_botao := Button.new()
-    cinema_botao.text = "PAINEL CINEMA (luz, névoa, reflexos, pintura) [F11]"
+    cinema_botao.text = "OPÇÕES AVANÇADAS (luz, névoa, reflexos, pintura)"
     cinema_botao.pressed.connect(func():
         alternar()
         cinema.alternar())
     coluna.add_child(cinema_botao)
     var mesa_botao := Button.new()
-    mesa_botao.text = "MESA DE SOM (mixagem de ouvido) [F8]"
+    mesa_botao.text = "MESA DE SOM (mixagem de ouvido)"
     mesa_botao.tooltip_text = "Ajusta ao vivo o volume do mar, do motor, do vento, da chuva, dos efeitos e da trilha, com medidor de pico por canal."
     mesa_botao.pressed.connect(func():
         alternar()
@@ -259,7 +257,7 @@ func _construir() -> void:
     teste.pressed.connect(iniciar_bancada)
     coluna.add_child(teste)
     var fechar := Button.new()
-    fechar.text = "VOLTAR AO JOGO [F10]"
+    fechar.text = "VOLTAR AO JOGO"
     fechar.pressed.connect(alternar)
     coluna.add_child(fechar)
 
@@ -610,6 +608,13 @@ func _ajuste_automatico(delta: float) -> void:
                 else "Quadros baixos (%d FPS): qualidade ajustada para %s. Mude em Opções > Gráficos."
         qualidade_ajustada.emit(T.t(aviso_baixo) % [roundi(fps), T.t(NOMES[qualidade])])
 
+func definir_claroes(n: int) -> void:
+    claroes = clampi(n, 0, 2)
+    var j: Node = get_parent()
+    if j != null and j.get("tempestade") != null:
+        j.tempestade.claroes = claroes
+    _salvar()
+
 func _carregar() -> void:
     if not FileAccess.file_exists(ARQUIVO):
         return
@@ -623,8 +628,9 @@ func _carregar() -> void:
     mostrar_fps = bool(dados.get("mostrar_fps", false))
     vsync = bool(dados.get("vsync", vsync))
     tela_cheia = bool(dados.get("tela_cheia", tela_cheia))
+    claroes = clampi(int(dados.get("claroes", 0)), 0, 2)
 
 func _salvar() -> void:
     var arquivo := FileAccess.open(ARQUIVO, FileAccess.WRITE)
     if arquivo != null:
-        arquivo.store_string(JSON.stringify({"qualidade": qualidade, "automatica": automatica, "fps": fps_indice, "mostrar_fps": mostrar_fps, "vsync": vsync, "tela_cheia": tela_cheia, "fsr": fsr}))
+        arquivo.store_string(JSON.stringify({"qualidade": qualidade, "automatica": automatica, "fps": fps_indice, "mostrar_fps": mostrar_fps, "vsync": vsync, "tela_cheia": tela_cheia, "fsr": fsr, "claroes": claroes}))

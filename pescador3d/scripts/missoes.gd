@@ -46,7 +46,7 @@ const LISTA := [
             "dica": "Fica a noroeste da vila. Leve diesel.",
             "dado_por": "jacinto",
             "oferta": ["Tá na hora de ir mais longe. O Atol das Rocas fica a noroeste. Leva diesel.",
-                    "Tem um rapaz lá, o Toinho, que cuida da estação. Diz que fui eu que mandei."],
+                    "Tem um rapaz lá, o Toinho, que cuida da estação e da torre de rádio. Diz que fui eu que mandei."],
             "fim_por": "toinho",
             "fim": ["Gente! Faz duas semanas que não vejo ninguém.",
                     "Você veio no barco do... no Estrela d'Alva? Amarra ali, que a maré aqui vira rápido. E o peixe aqui paga mais."]},

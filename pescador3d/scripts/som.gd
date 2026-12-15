@@ -46,6 +46,10 @@ var _motor: AudioStreamPlayer
 var _chuva: AudioStreamPlayer
 var _avulsos: Dictionary = {}
 var _proximo_trovao: float = 19.0
+var trovao_externo: bool = false        # TESTE (14/12): scripts/tempestade.gd toca o trovão em camadas, junto do raio
+var _abaixar_chuva: float = 0.0         # dB a menos na chuva (raio perto), voltando sozinho
+var _volta_chuva: float = 1.2
+var _chuva_db: float = -60.0
 var _prox_onda: float = 9.0
 # v0.5.13: trilhas de fundo (bem baixas). Uma por período do dia; toca inteira, descansa uns minutos, toca de novo.
 const MUSICAS := {"tarde": "musica_tarde", "final": "musica_final_do_dia", "noite": "musica_noite"}
@@ -195,6 +199,11 @@ func _laco(nome: String, db: float, grupo: String) -> AudioStreamPlayer:
 func tocando(nome: String) -> bool:
     var p: AudioStreamPlayer = _avulsos.get(nome)
     return p != null and p.playing
+
+## Raio perto: a chuva abaixa na hora ("db") e volta em "volta" segundos (ducking do estudo de tempestades).
+func abaixar_chuva(db: float, volta: float) -> void:
+    _abaixar_chuva = maxf(_abaixar_chuva, db)
+    _volta_chuva = volta
 
 ## Toca um som avulso ("pesca_lancar", "aviso", "peixe"...).
 func tocar(nome: String, db: float = -8.0, tom: float = 1.0) -> void:
@@ -367,8 +376,12 @@ func _process(delta: float) -> void:
         chuva_forca = maxf(chuva_forca, float(oceano.tempestade_nivel))
     if _chuva != null:
         var volume_chuva: float = lerpf(-60.0, float(mix["chuva_db"]), pow(chuva_forca, 1.3))
-        _chuva.volume_db = lerpf(_chuva.volume_db, volume_chuva, 1.0 - exp(-1.3 * delta))
-    if chuva_forca > 0.75:
+        _chuva_db = lerpf(_chuva_db, volume_chuva, 1.0 - exp(-1.3 * delta))
+        _abaixar_chuva = move_toward(_abaixar_chuva, 0.0, delta * 4.0 / maxf(_volta_chuva, 0.1))
+        _chuva.volume_db = _chuva_db - _abaixar_chuva
+    if trovao_externo:
+        pass
+    elif chuva_forca > 0.75:
         _proximo_trovao -= delta
         if _proximo_trovao <= 0.0:
             tocar("trovao", randf_range(float(mix["trovao_fraco_db"]), float(mix["trovao_forte_db"])), randf_range(0.82, 1.03))

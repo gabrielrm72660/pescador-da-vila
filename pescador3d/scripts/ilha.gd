@@ -33,6 +33,12 @@ var tem_cais := true                           # falso: ilha deserta, sem cais n
 var vila_pequena := false                      # vila de pescadores pequena ao pé do cais (ruas, casas, capela)
 var pinheiros_soltos := 0                      # pinheiros espalhados nas ilhas que não têm a vila desenhada
 var mata_densa := 0.0                          # v0.8.6: 0 = mata em manchas (padrão); 1 = cobre quase todo o morro
+# TESTE (15/12): São Pedro — "arrume novamente o morro". O platô do farol era completado até quase o cume: em cima do
+# cone pontudo ficava uma tampa chata com a beira a pique (o "calombo" com pedra escura). E o pico tinha ruído fino
+# demais (caroços de 2 a 6 m). Com morro_suave o pico fica com menos caroço e o platô só APARA o topo (na altura que o
+# morro já tem em volta), sem tampa; a trilha do farol é traçada pelo terreno (ver _tracar_trilha_farol).
+var morro_suave := false
+var corais_cheios := false                     # TESTE (15/12): tantos corais no raso quanto a Vila do Porto
 var pode_editar := false                       # o Modo Construtor pode editar esta ilha (além da ilha principal)
 var chave_mundo := "ilha_principal"            # nome do arquivo do mundo editado: user://mundo_<chave>.json
 var arquipelago := ""                          # nome do arquipélago (só para a carta náutica)
@@ -81,6 +87,7 @@ func _ready() -> void:
     if com_vila:
         _criar_detalhes_porto()
         _registrar_pontos_interesse()          # v0.5.8: o mirante ao lado do farol saiu (o Gabriel achou sem sentido)
+    _estruturas_tripo()                        # TESTE (14/12): estruturas do Tripo por ilha (antes da vegetação: ela desvia)
     _criar_pinheiros()
     _criar_coqueiros()
     _criar_arvores_nativas()
@@ -214,7 +221,9 @@ func _altura_local(x: float, z: float) -> float:
         h += serra1 + serra2 + vale + sela
 
     # A serra principal e a colina secundária ainda variam por semente, mas em volume mais crível.
-    var quebra := 1.0 + 0.24 * _ruido.get_noise_2d(x * 4.5 + 40.0, z * 4.5) + 0.10 * _ruido.get_noise_2d(x * 13.0, z * 13.0 + 90.0)
+    var q_medio: float = 0.12 if morro_suave else 0.24
+    var q_fino: float = 0.025 if morro_suave else 0.10
+    var quebra := 1.0 + q_medio * _ruido.get_noise_2d(x * 4.5 + 40.0, z * 4.5) + q_fino * _ruido.get_noise_2d(x * 13.0, z * 13.0 + 90.0)
     h += float(pico[2]) * exp(-Vector2((x - float(pico[0])) * 1.05, z - float(pico[1])).length_squared() / (2.0 * float(pico[3]) * float(pico[3]))) * quebra
     h += float(morro[2]) * exp(-Vector2(x - float(morro[0]), z - float(morro[1])).length_squared() / (2.0 * float(morro[3]) * float(morro[3])))
 
@@ -253,8 +262,14 @@ func _altura_local(x: float, z: float) -> float:
         var dp: float = Vector2(x - _plato.x, z - _plato.y).length()
         # só a ponta do pico é aparada: fora do raio do platô o morro continua com o relevo dele (sem arredondar)
         var topo: float = _plato.z + 0.25 * _ruido.get_noise_2d(x * 3.0 + 7.0, z * 3.0)
-        h = lerpf(h, minf(h, topo), 1.0 - smoothstep(_plato.w, _plato.w * 1.45, dp))      # apara o que passa do patamar
-        h = lerpf(h, maxf(h, topo), 1.0 - smoothstep(_plato.w * 0.45, _plato.w, dp))      # e completa só o miolo (o pé do farol)
+        if morro_suave:
+            # só apara: até o patamar fica no nível; dali para fora o teto sobe 18% (um ombro manso), e some longe
+            var teto: float = topo + maxf(dp - _plato.w, 0.0) * 0.18
+            h = lerpf(h, minf(h, teto), 1.0 - smoothstep(_plato.w * 2.0, _plato.w * 2.8, dp))
+            h = lerpf(h, maxf(h, topo - 0.1), 1.0 - smoothstep(_plato.w * 0.35, _plato.w * 0.75, dp))   # só o pé do farol
+        else:
+            h = lerpf(h, minf(h, topo), 1.0 - smoothstep(_plato.w, _plato.w * 1.45, dp))      # apara o que passa do patamar
+            h = lerpf(h, maxf(h, topo), 1.0 - smoothstep(_plato.w * 0.45, _plato.w, dp))      # e completa só o miolo (o pé do farol)
     return h
 
 
@@ -604,7 +619,14 @@ func _criar_cais() -> void:
     for a in [COMPRIMENTO_CAIS - 0.5, COMPRIMENTO_CAIS - cabeca_c + 0.5]:
         for s in [-1.0, 1.0]:
             var q: Vector2 = inicio + dir_cais * float(a) + lateral * float(s) * (cabeca_l * 0.5 - 0.3)
-            if cais_novo:
+            var cab3d: Node3D = ModelosTripo.carregar(DIR_VILA3D + "cabeco_amarracao.glb")
+            if cab3d != null:                  # TESTE: cabeço do Tripo (ferro com a volta de corda)
+                cab3d.name = "Cabeco"
+                cab3d.scale = Vector3.ONE * 0.62
+                cab3d.rotation.y = giro + (0.0 if s > 0.0 else PI) + 0.4 * float(a > corpo)
+                cab3d.position = Vector3(q.x, 1.26, q.y)
+                cais.add_child(cab3d)
+            elif cais_novo:
                 _instancia(cais, _malha_arq("cabeco"), _mats_arq["acab_cais"], "Cabeco").position = Vector3(q.x, 1.26, q.y)
             else:
                 _cilindro(cais, 0.15, 0.17, 0.55, Vector3(q.x, 1.26, q.y), estaca)
@@ -860,6 +882,13 @@ var _farol_halo: Sprite3D = null
 var _farol_feixe: MeshInstance3D = null      # cone de luz visível (aditivo), gira junto com a lanterna
 var _farol_feixe_mat: ShaderMaterial = null
 var _farol_material: StandardMaterial3D = null
+var _farol_brilho_mat: StandardMaterial3D = null     # TESTE (14/12): faixa aditiva sobre o vidro do farol do Tripo
+## TESTE (14/12): faróis do Tripo por ilha: [arquivo, altura total (m), vidro de (fração), até (fração), raio do vidro
+## (fração da altura), afundar (m)]. Medidos no modelo (perfil de raio por altura e fotos).
+const FAROIS_TRIPO := {
+    "Vila do Porto": ["farol_vila.glb", 17.5, 0.736, 0.847, 0.088, 0.35],
+    "Ilha de São Pedro": ["farol_sao_pedro.glb", 17.0, 0.68, 0.82, 0.112, 0.35],
+}
 var _farol_noite: float = 0.0
 var _barco_observador: Node3D = null
 var _ocupado: Array = []          # (x, z, raio) do que já foi construído: árvores e pedras ficam fora
@@ -882,7 +911,7 @@ func _material_trilha(textura: String, cor: Color, repeticao: float) -> Standard
 
 ## Faixa de chão que segue o relevo. A largura oscila de leve e as bordas ficam macias (alfa 0 -> 1):
 ## em vez de um retângulo laranja, a trilha parece gasta pelo uso.
-func _caminho(pai: Node3D, pontos: Array, largura: float, material: Material) -> void:
+func _caminho(pai: Node3D, pontos: Array, largura: float, material: Material, elevar: float = 0.13) -> void:
     if pontos.size() < 2:
         return
     var st := SurfaceTool.new()
@@ -905,7 +934,7 @@ func _caminho(pai: Node3D, pontos: Array, largura: float, material: Material) ->
             var secao: Array = []
             for par in [[-1.0, 0.0], [-0.62, 1.0], [0.62, 1.0], [1.0, 0.0]]:
                 var local: Vector2 = centro_secao + normal2 * meia * float(par[0])
-                secao.append([Vector3(local.x, _altura_local(local.x, local.y) + 0.13, local.y), float(par[1])])
+                secao.append([Vector3(local.x, _altura_local(local.x, local.y) + elevar, local.y), float(par[1])])
             if not secao_anterior.is_empty():
                 for j in 3:
                     for idx in [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]:
@@ -948,6 +977,8 @@ func _criar_vila() -> void:
         _construir_props()
         _construir_postes()
         if tem_farol:
+            if morro_suave:
+                _trilha_farol = _tracar_trilha_farol()   # TESTE (15/12): antes do farol (a porta olha para a trilha)
             _criar_farol_no_cume(vila)         # v0.5.8: farol no alto do morro de São Pedro
             _arredores_do_farol(vila)          # v0.8.6: casa do faroleiro, mureta, banco e trilha até a vila
         if tem_torre:
@@ -1055,7 +1086,9 @@ func _padrao_simples() -> void:
         if vila_pequena:
             var a: Vector2 = pe - dir * 2.0
             var b: Vector2 = pe - dir * 46.0
-            var meio: Vector2 = pe - dir * 24.0
+            # TESTE (15/12): a travessa ia a 24 m e a beira dela raspava na parede da casa dos 19 m; a 25,5 m fica a
+            # 1,5 m das casas dos dois lados (19 e 32 m)
+            var meio: Vector2 = pe - dir * (25.5 if morro_suave else 24.0)
             ruas.append({"tipo": "calcada", "pts": [[a.x, a.y], [meio.x, meio.y], [b.x, b.y]]})
             var c1: Vector2 = meio + lado * 26.0
             var c2: Vector2 = meio - lado * 24.0
@@ -1075,7 +1108,7 @@ func _padrao_simples() -> void:
                             "w": rng.randf_range(5.0, 5.5), "h": rng.randf_range(3.0, 3.6), "d": rng.randf_range(5.8, 6.6),
                             "cor": n % CORES_CASA.size(), "porta": n % CORES_PORTA.size()})
                     n += 1
-            var meio2: Vector2 = pe - dir * 24.0
+            var meio2: Vector2 = pe - dir * (25.5 if morro_suave else 24.0)
             for s2 in [-1.0, 1.0]:
                 var na_cruz: Vector2 = meio2 + lado * float(s2) * 16.0
                 var q2: Vector2 = na_cruz - dir * 7.4
@@ -1755,6 +1788,8 @@ func _criar_halo_farol() -> Texture2D:
 ## Constrói a torre em uma elevação do interior, com lâmpada de longo alcance e feixe giratório.
 ## v0.8.6: o farol deixa de ficar sozinho no pico: ponta aparada num patamar pequeno, mureta de pedra com a abertura
 ## virada para a trilha, banco olhando o mar e a trilha de terra que sobe da vila em zigue-zague (sem casa no topo).
+var _trilha_farol: Array = []          # pontos da trilha da vila ao farol (São Pedro): o oratório fica à beira dela
+
 func _arredores_do_farol(vila: Node3D) -> void:
     if _plato.w <= 0.0:
         return
@@ -1769,18 +1804,25 @@ func _arredores_do_farol(vila: Node3D) -> void:
     var para_vila: Vector2 = (origem - c).normalized()
     var lado := Vector2(-para_vila.y, para_vila.x)
     var raio: float = _plato.w
-    # trilha: da vila ao platô em zigue-zague (sobe com menos inclinação)
-    var entrada: Vector2 = c + para_vila * (raio - 0.5)
-    var dist: float = origem.distance_to(entrada)
-    var pts: Array = [origem + para_vila * -4.0]
-    var n := 4
-    for i in range(1, n):
-        var t: float = float(i) / float(n)
-        pts.append(origem.lerp(entrada, t) + lado * (7.0 if i % 2 == 1 else -7.0) * minf(1.0, dist / 60.0))
-    pts.append(entrada)
-    pts.append(c + para_vila * 2.5)
+    var pts: Array = []
+    if morro_suave and _trilha_farol.size() >= 3:
+        # TESTE (15/12): a trilha já foi traçada pelo terreno (sai de uma rua, contorna as casas, sobe em curvas)
+        pts = _trilha_farol
+        para_vila = ((pts[pts.size() - 3] as Vector2) - c).normalized()      # de onde ela chega no platô
+    else:
+        # trilha: da vila ao platô em zigue-zague (sobe com menos inclinação)
+        var entrada: Vector2 = c + para_vila * (raio - 0.5)
+        var dist: float = origem.distance_to(entrada)
+        pts = [origem + para_vila * -4.0]
+        var n := 4
+        for i in range(1, n):
+            var t: float = float(i) / float(n)
+            pts.append(origem.lerp(entrada, t) + lado * (7.0 if i % 2 == 1 else -7.0) * minf(1.0, dist / 60.0))
+        pts.append(entrada)
+        pts.append(c + para_vila * 2.5)
+        _trilha_farol = pts
     var terra := _material_trilha("res://assets/texturas/ilha/trilha.png", Color(1.0, 0.94, 0.82), 0.30)
-    _caminho(vila, pts, 2.2, terra)
+    _caminho(vila, pts, 2.2, terra, 0.16 if morro_suave else 0.13)
     for i in range(pts.size() - 1):                           # a mata não nasce em cima da trilha
         var a: Vector2 = pts[i]
         var b: Vector2 = pts[i + 1]
@@ -1813,6 +1855,248 @@ func _arredores_do_farol(vila: Node3D) -> void:
         if mundo.has(cat):
             mundo[cat] = mundo[cat].filter(func(d): return not _no_farol(Vector2(float(d[0]), float(d[1])), pts))
 
+## TESTE (15/12): a trilha da vila ao farol traçada pelo terreno ("revise a estrada que liga ao farol, faça tudo conectar
+## certinho e não passe ruas por baixo de casas"). Busca A* numa grade de 2 m (16 direções), saindo da ponta de rua
+## livre mais perto do farol (continua a rua) e chegando na beira do platô: casa (com folga) e água bloqueiam; o custo cresce com a rampa (acima de 33%
+## fica caro), então em morro íngreme ela sobe em curvas. Depois puxa o fio (trechos retos onde dá, sem passar de
+## 30% de rampa nem perto de casa) e arredonda as quinas. Devolve os pontos: o 1º no eixo de uma rua; os 3 últimos são
+## a beira do platô, a entrada e o pé do farol.
+const TRILHA_PASSO := 2.0
+const TRILHA_FOLGA_CASA := 2.4          # m entre a beira da trilha e a parede (meia trilha 1,1 m + 1,3 m)
+
+func _casa_no_caminho(p: Vector2, folga: float) -> bool:
+    for c in mundo.get("casas", []):
+        var tipo: String = String(c.get("tipo", "casa"))
+        var meia := Vector2(float(c.get("w", 5.2)) * 0.5, float(c.get("d", 6.2)) * 0.5)
+        match tipo:
+            "capela": meia = Vector2(5.6, 4.4)         # nave 9 x 6 e a torre na fachada
+            "armazem": meia = Vector2(5.2, 4.8)        # 9 x 8 e as caixas do lado
+            "mercado": meia = Vector2(4.6, 3.8)
+        var g: float = float(c.get("giro", 0.0))
+        var dx: float = p.x - float(c["x"])
+        var dz: float = p.y - float(c["z"])
+        if absf(dx) > 12.0 + folga or absf(dz) > 12.0 + folga:
+            continue
+        var lx: float = dx * cos(g) - dz * sin(g)          # para o eixo da casa (rotation.y = giro)
+        var lz: float = dx * sin(g) + dz * cos(g)
+        if absf(lx) < meia.x + folga and absf(lz) < meia.y + folga:
+            return true
+    for q in mundo.get("postes", []):
+        if p.distance_to(Vector2(float(q[0]), float(q[1]))) < 0.6 + folga * 0.5:
+            return true
+    return false
+
+func _tracar_trilha_farol() -> Array:
+    var c := Vector2(_plato.x, _plato.y)
+    var chegada: float = _plato.w + 1.0
+    # pontos de partida: o eixo das ruas, a cada 1,5 m (fora das casas)
+    var partidas: Array = []
+    for rua in mundo.get("ruas", []):
+        var pts: Array = rua.get("pts", [])
+        for i in range(pts.size() - 1):
+            var a := Vector2(float(pts[i][0]), float(pts[i][1]))
+            var b := Vector2(float(pts[i + 1][0]), float(pts[i + 1][1]))
+            var passos: int = maxi(1, ceili(a.distance_to(b) / 1.5))
+            for k in passos + 1:
+                var q: Vector2 = a.lerp(b, float(k) / float(passos))
+                if not _casa_no_caminho(q, 0.5):
+                    partidas.append(q)
+    if partidas.is_empty():
+        return []
+    # a trilha continua a rua: sai da PONTA de rua livre mais perto do farol (a ponta encostada na capela não serve);
+    # só se nenhuma ponta estiver livre ela pode sair do meio de uma rua
+    var pontas: Array = []
+    for rua in mundo.get("ruas", []):
+        var pts2: Array = rua.get("pts", [])
+        if pts2.size() >= 2:
+            for e in [pts2[0], pts2[pts2.size() - 1]]:
+                var q := Vector2(float(e[0]), float(e[1]))
+                if not _casa_no_caminho(q, 1.6):
+                    pontas.append(q)
+    if not pontas.is_empty():
+        var melhor: Vector2 = pontas[0]
+        for q in pontas:
+            if q.distance_to(c) < melhor.distance_to(c):
+                melhor = q
+        partidas = [melhor]
+    # a grade: a caixa das ruas e do platô, com 26 m de sobra
+    var mn := c
+    var mx := c
+    for q in partidas:
+        mn = Vector2(minf(mn.x, q.x), minf(mn.y, q.y))
+        mx = Vector2(maxf(mx.x, q.x), maxf(mx.y, q.y))
+    mn -= Vector2(26.0, 26.0)
+    mx += Vector2(26.0, 26.0)
+    var nx: int = int(ceil((mx.x - mn.x) / TRILHA_PASSO)) + 1
+    var nz: int = int(ceil((mx.y - mn.y) / TRILHA_PASSO)) + 1
+    var n: int = nx * nz
+    var alt := PackedFloat32Array()
+    alt.resize(n)
+    var livre := PackedByteArray()
+    livre.resize(n)
+    for iz in nz:
+        for ix in nx:
+            var p := mn + Vector2(ix, iz) * TRILHA_PASSO
+            var i: int = iz * nx + ix
+            alt[i] = _altura_local(p.x, p.y)
+            livre[i] = 1 if (alt[i] > 0.7 and not _casa_no_caminho(p, TRILHA_FOLGA_CASA)) else 0
+    var custo := PackedFloat32Array()
+    custo.resize(n)
+    custo.fill(INF)
+    var veio := PackedInt32Array()
+    veio.resize(n)
+    veio.fill(-1)
+    var fechado := PackedByteArray()
+    fechado.resize(n)
+    var monte: Array = []                         # [f, índice], heap binário
+    var empurra := func(f: float, i: int) -> void:
+        monte.append([f, i])
+        var k: int = monte.size() - 1
+        while k > 0:
+            var pai: int = (k - 1) / 2
+            if monte[pai][0] <= monte[k][0]:
+                break
+            var t = monte[pai]
+            monte[pai] = monte[k]
+            monte[k] = t
+            k = pai
+    var tira := func() -> Array:
+        var topo: Array = monte[0]
+        var ultimo: Array = monte.pop_back()
+        if not monte.is_empty():
+            monte[0] = ultimo
+            var k := 0
+            while true:
+                var e: int = k * 2 + 1
+                if e >= monte.size():
+                    break
+                if e + 1 < monte.size() and monte[e + 1][0] < monte[e][0]:
+                    e += 1
+                if monte[k][0] <= monte[e][0]:
+                    break
+                var t = monte[e]
+                monte[e] = monte[k]
+                monte[k] = t
+                k = e
+        return topo
+    var h_est := func(i: int) -> float:
+        var p := mn + Vector2(i % nx, i / nx) * TRILHA_PASSO
+        return maxf(p.distance_to(c) - chegada, 0.0)
+    for q in partidas:
+        var ix: int = clampi(roundi((q.x - mn.x) / TRILHA_PASSO), 0, nx - 1)
+        var iz: int = clampi(roundi((q.y - mn.y) / TRILHA_PASSO), 0, nz - 1)
+        var i: int = iz * nx + ix
+        if livre[i] == 0 and not _casa_no_caminho(mn + Vector2(ix, iz) * TRILHA_PASSO, 1.2):
+            livre[i] = 1                          # a rua passa rente às casas: a partida vale com folga menor
+        if livre[i] == 1 and custo[i] > 0.0:
+            custo[i] = 0.0
+            empurra.call(h_est.call(i), i)
+    var vizinhos := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1),
+            Vector2i(-1, 1), Vector2i(-1, -1), Vector2i(2, 1), Vector2i(2, -1), Vector2i(-2, 1), Vector2i(-2, -1),
+            Vector2i(1, 2), Vector2i(1, -2), Vector2i(-1, 2), Vector2i(-1, -2)]
+    var fim: int = -1
+    while not monte.is_empty():
+        var atual: Array = tira.call()
+        var i: int = atual[1]
+        if fechado[i] == 1:
+            continue
+        fechado[i] = 1
+        var ix: int = i % nx
+        var iz: int = i / nx
+        var p := mn + Vector2(ix, iz) * TRILHA_PASSO
+        if p.distance_to(c) <= chegada:
+            fim = i
+            break
+        for v in vizinhos:
+            var jx: int = ix + v.x
+            var jz: int = iz + v.y
+            if jx < 0 or jz < 0 or jx >= nx or jz >= nz:
+                continue
+            var j: int = jz * nx + jx
+            if livre[j] == 0 or fechado[j] == 1:
+                continue
+            if absi(v.x) + absi(v.y) == 3:                     # passo de cavalo: o meio também tem de estar livre
+                var mx2: int = ix + (v.x / 2 if absi(v.x) == 2 else 0)
+                var mz2: int = iz + (v.y / 2 if absi(v.y) == 2 else 0)
+                if livre[mz2 * nx + mx2] == 0:
+                    continue
+            var comp: float = Vector2(v).length() * TRILHA_PASSO
+            var rampa: float = absf(alt[j] - alt[i]) / comp
+            var passo: float = comp * (1.0 + 10.0 * rampa * rampa) + (comp * 80.0 * (rampa - 0.25) if rampa > 0.25 else 0.0)
+            var novo: float = custo[i] + passo
+            if novo < custo[j]:
+                custo[j] = novo
+                veio[j] = i
+                empurra.call(novo + h_est.call(j), j)
+    if fim < 0:
+        return []
+    var cru: Array = []
+    var k2: int = fim
+    while k2 >= 0:
+        cru.push_front(mn + Vector2(k2 % nx, k2 / nx) * TRILHA_PASSO)
+        k2 = veio[k2]
+    # o 1º ponto volta para o eixo da rua mais perto (a trilha nasce na rua, não do lado dela)
+    var perto: Vector2 = partidas[0]
+    for q in partidas:
+        if q.distance_to(cru[0]) < perto.distance_to(cru[0]):
+            perto = q
+    cru[0] = perto
+    # puxa o fio: trechos retos quando o reto não passa perto de casa nem fica íngreme
+    var livre_reto := func(a: Vector2, b: Vector2) -> bool:
+        var d: float = a.distance_to(b)
+        if d > 22.0:
+            return false
+        var passos: int = maxi(1, ceili(d / 1.0))
+        var h_ant: float = _altura_local(a.x, a.y)
+        for s in range(1, passos + 1):
+            var q: Vector2 = a.lerp(b, float(s) / float(passos))
+            var hq: float = _altura_local(q.x, q.y)
+            if hq < 0.7 or _casa_no_caminho(q, 1.8):
+                return false
+            if absf(hq - h_ant) / (d / float(passos)) > 0.35:
+                return false
+            h_ant = hq
+        return absf(_altura_local(b.x, b.y) - _altura_local(a.x, a.y)) / d <= 0.25
+    var fio: Array = [cru[0]]
+    var a_i := 0
+    while a_i < cru.size() - 1:
+        var b_i: int = a_i + 1
+        for t in range(cru.size() - 1, a_i + 1, -1):
+            if livre_reto.call(cru[a_i], cru[t]):
+                b_i = t
+                break
+        fio.append(cru[b_i])
+        a_i = b_i
+    # alisa: reamostra a cada 1,5 m e puxa cada ponto para a média dos vizinhos (10 vezes); um ponto só anda se
+    # continuar longe das casas e fora da água. Tira as quinas da grade sem endireitar as curvas da subida.
+    var total := 0.0
+    for t in range(fio.size() - 1):
+        total += (fio[t] as Vector2).distance_to(fio[t + 1])
+    var n_pts: int = maxi(2, int(total / 1.5))
+    var igual: Array = []
+    var seg := 0
+    var ac := 0.0
+    for k in n_pts:
+        var alvo_s: float = total * float(k) / float(n_pts - 1)
+        while seg < fio.size() - 2 and ac + (fio[seg] as Vector2).distance_to(fio[seg + 1]) < alvo_s:
+            ac += (fio[seg] as Vector2).distance_to(fio[seg + 1])
+            seg += 1
+        var comp_seg: float = maxf((fio[seg] as Vector2).distance_to(fio[seg + 1]), 0.001)
+        igual.append((fio[seg] as Vector2).lerp(fio[seg + 1], clampf((alvo_s - ac) / comp_seg, 0.0, 1.0)))
+    fio = igual
+    for _vez in 10:
+        var novo_fio: Array = fio.duplicate()
+        for t in range(1, fio.size() - 1):
+            var q: Vector2 = (fio[t] as Vector2) * 0.5 + ((fio[t - 1] as Vector2) + (fio[t + 1] as Vector2)) * 0.25
+            if not _casa_no_caminho(q, 1.8) and _altura_local(q.x, q.y) > 0.7:
+                novo_fio[t] = q
+        fio = novo_fio
+    # chegada: beira do platô, entrada (abertura da mureta) e o pé do farol
+    var dir: Vector2 = ((fio[fio.size() - 1] as Vector2) - c).normalized()
+    fio.append(c + dir * (_plato.w - 0.5))
+    fio.append(c + dir * 2.5)
+    return fio
+
 func _no_farol(p: Vector2, trilha: Array) -> bool:
     if p.distance_to(Vector2(_plato.x, _plato.y)) < _plato.w + 1.5:
         return true
@@ -1827,6 +2111,15 @@ func _no_farol(p: Vector2, trilha: Array) -> bool:
 func _preparar_plato_do_farol() -> void:
     var cume: Vector2 = _encontrar_cume()                 # ainda sem platô: acha o ponto mais alto de verdade
     var h: float = _altura_local(cume.x, cume.y)
+    if morro_suave:
+        # o patamar fica na altura que o morro já tem a 7 m do cume (mediana de um anel): só apara, não levanta nada
+        var anel: Array = []
+        for k in 32:
+            var q: Vector2 = cume + Vector2.from_angle(TAU * float(k) / 32.0) * 7.0
+            anel.append(_altura_local(q.x, q.y))
+        anel.sort()
+        _plato = Vector4(cume.x, cume.y, minf(float(anel[16]), h - 0.6), 7.0)
+        return
     _plato = Vector4(cume.x, cume.y, h - 1.2, 7.0)
 
 func _criar_farol_no_cume(vila: Node3D) -> void:
@@ -1842,7 +2135,62 @@ func _criar_farol_no_cume(vila: Node3D) -> void:
     var farol_novo: bool = OS.get_environment("PESCADOR_CASA_SIMPLES") != "1"     # =1 volta ao farol de cilindros (comparação)
     var pecas_farol: Dictionary = {}
     var no_farol: Node3D = null
-    if farol_novo:
+    var y_luz: float = 14.0
+    # TESTE (14/12): faróis do Tripo (claude/farois_tripo.md). O modelo entra no lugar da torre de código; a luz, o facho
+    # e o feixe continuam de código, na altura do vidro do modelo. À noite uma faixa aditiva acende por cima do vidro.
+    var tripo: Array = FAROIS_TRIPO.get(nome, [])
+    var modelo_farol: Node3D = null
+    if farol_novo and not tripo.is_empty() and OS.get_environment("FAROL_CODIGO") != "1":
+        modelo_farol = ModelosTripo.carregar(DIR_ILHAS3D + String(tripo[0]))
+    if modelo_farol != null:
+        var alt: float = float(tripo[1])
+        no_farol = Node3D.new()
+        no_farol.name = "TorreFarol"
+        no_farol.position = Vector3(cume.x, altura_cume - float(tripo[5]), cume.y)
+        # a porta (frente do modelo, +Z) vira para a vila
+        var vila_pt := Vector2(cais_inicio.x - centro.x, cais_inicio.z - centro.z)
+        if _usa_layout():
+            vila_pt = Vector2(float(LayoutPrincipal.TRILHA_INICIO[0]), float(LayoutPrincipal.TRILHA_INICIO[1]))
+        elif _trilha_farol.size() >= 3:
+            vila_pt = _trilha_farol[_trilha_farol.size() - 3]              # a porta olha para onde a trilha chega
+        elif mundo.has("casas") and not mundo["casas"].is_empty():
+            vila_pt = Vector2(float(mundo["casas"][0]["x"]), float(mundo["casas"][0]["z"]))
+        no_farol.rotation.y = atan2(vila_pt.x - cume.x, vila_pt.y - cume.y)
+        vila.add_child(no_farol)
+        var ab := AABB()
+        var prim := true
+        for n in modelo_farol.find_children("*", "MeshInstance3D", true, false):
+            var a: AABB = (n as MeshInstance3D).transform * (n as MeshInstance3D).get_aabb()
+            ab = a if prim else ab.merge(a)
+            prim = false
+        var esc: float = alt / maxf(ab.size.y, 0.001)
+        modelo_farol.scale = Vector3.ONE * esc
+        modelo_farol.position = -Vector3(ab.position.x + ab.size.x * 0.5, ab.position.y, ab.position.z + ab.size.z * 0.5) * esc
+        modelo_farol.name = "ModeloFarol"
+        no_farol.add_child(modelo_farol)
+        y_luz = alt * (float(tripo[2]) + float(tripo[3])) * 0.5 - float(tripo[5])
+        var faixa := CylinderMesh.new()
+        faixa.top_radius = alt * float(tripo[4])
+        faixa.bottom_radius = alt * float(tripo[4])
+        faixa.height = alt * (float(tripo[3]) - float(tripo[2]))
+        faixa.radial_segments = 20
+        faixa.rings = 1
+        faixa.cap_top = false
+        faixa.cap_bottom = false
+        _farol_brilho_mat = StandardMaterial3D.new()
+        _farol_brilho_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+        _farol_brilho_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+        _farol_brilho_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+        _farol_brilho_mat.albedo_color = Color(0, 0, 0)
+        _farol_brilho_mat.disable_fog = true
+        var vb := MeshInstance3D.new()
+        vb.name = "Lanterna"
+        vb.mesh = faixa
+        vb.material_override = _farol_brilho_mat
+        vb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        vb.position = Vector3(0.0, alt * (float(tripo[2]) + float(tripo[3])) * 0.5, 0.0)
+        no_farol.add_child(vb)
+    elif farol_novo:
         pecas_farol = Arq.farol()
         no_farol = Node3D.new()
         no_farol.name = "TorreFarol"
@@ -1866,13 +2214,15 @@ func _criar_farol_no_cume(vila: Node3D) -> void:
     _farol_material.emission_enabled = true
     _farol_material.emission = Color(1.0, 0.86, 0.55)
     _farol_material.emission_energy_multiplier = 0.0
-    if farol_novo:
+    if modelo_farol != null:
+        pass                                   # o vidro do modelo acende pela faixa aditiva (_farol_brilho_mat)
+    elif farol_novo:
         _instancia(no_farol, pecas_farol["vidro"], _farol_material, "Lanterna")      # o vidro acende junto com o feixe
     else:
         _cilindro(vila, 1.12, 1.12, 1.6, Vector3(cume.x, altura_cume + 13.15, cume.y), _farol_material)
         _cilindro(vila, 1.65, 0.18, 1.2, Vector3(cume.x, altura_cume + 14.8, cume.y), vermelho)
 
-    var ponto_luminoso: Vector3 = Vector3(cume.x, altura_cume + 14.0, cume.y)
+    var ponto_luminoso: Vector3 = Vector3(cume.x, altura_cume + y_luz, cume.y)
     _luz(vila, ponto_luminoso, 8.5, 150.0)
 
     _barco_observador = get_parent().get_node_or_null("Barco") as Node3D
@@ -2152,6 +2502,7 @@ func _construir_props() -> void:
     var caixote: StandardMaterial3D = _material(Color(0.45, 0.34, 0.23))
     var barril: StandardMaterial3D = _material(Color(0.40, 0.28, 0.18), "res://assets/texturas/ilha/madeira.png", 0.5)
     var aro: StandardMaterial3D = _material(Color(0.17, 0.16, 0.15))
+    var canoas: Array = []
     for pr in mundo["props"]:
         var p := Vector2(float(pr["x"]), float(pr["z"]))
         var giro: float = float(pr.get("giro", 0.0))
@@ -2179,6 +2530,7 @@ func _construir_props() -> void:
                     var q3: Vector2 = p + u * (float(k) - 3.0) * 0.55
                     _caixa(no, Vector3(0.03, 1.5, 0.03), Vector3(q3.x, nivel + 1.4, q3.y), corda)
             "canoa":
+                canoas.append([p, h, giro])
                 var canoa := Node3D.new()
                 canoa.position = Vector3(p.x, h + 0.35, p.y)
                 canoa.rotation.y = giro
@@ -2227,6 +2579,270 @@ func _construir_props() -> void:
                 for s in [-1.0, 1.0]:
                     var q4: Vector2 = p + u * float(s) * 0.95
                     _caixa(no, Vector3(0.14, 0.55, 0.5), Vector3(q4.x, h + 0.27, q4.y), madeira, giro)
+
+    _jangada_e_ancora(no, canoas)
+
+# ===== TESTE (dez/2026): jangada e âncora velha do Tripo na areia das vilas, ao lado da primeira canoa.
+const ModelosTripo = preload("res://scripts/modelos_tripo.gd")
+const DIR_VILA3D := "res://assets/vila3d/"
+
+func _jangada_e_ancora(no: Node3D, _canoas: Array) -> void:
+    if not tem_cais or OS.get_environment("SEM_JANGADA") == "1":
+        return
+    # A praia ao lado do cais da vila é estreita (a faixa de areia, de 0,2 a 0,9 m, tem 1 a 2 m antes do barranco):
+    # procura areia em volta da ilha inteira, a mais perto do cais primeiro. A jangada (5,6 m) deita ao longo da beira
+    # d'água, um pouco inclinada com o chão, longe das pedras da praia.
+    var inicio := Vector2(cais_inicio.x - centro.x, cais_inicio.z - centro.z)
+    var ok := func(q: Vector2, eixo: Vector2, meio: float, folga: float) -> bool:
+        var hc: float = _altura_local(q.x, q.y)
+        if hc < 0.2 or hc > 0.9:
+            return false
+        for t in [-1.0, -0.5, 0.5, 1.0]:
+            var h: float = _altura_local(q.x + eixo.x * meio * t, q.y + eixo.y * meio * t)
+            if h < -0.1 or h > 1.3:
+                return false
+        # as pedras da praia não estão em _ocupado: confere o comprimento inteiro contra cada uma
+        for d in mundo.get("pedras", []):
+            var c := Vector2(float(d[0]), float(d[1]))
+            var r := _rng_de(int(d[2]))                 # o mesmo sorteio de _construir_pedras: o tamanho de verdade
+            var e: float = r.randf_range(0.5, 1.9) * (1.5 if r.randf() < 0.12 else 1.0)
+            if d.size() >= 4:
+                e = [0.45, 1.1, 2.6][clampi(int(d[3]), 0, 2)] * 1.15
+            var rp: float = e * 1.3
+            for t in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+                if c.distance_to(q + eixo * meio * t) < rp + folga:
+                    return false
+        return _livre(q, folga)
+    # areia em volta da ilha inteira, da mais perto do cais para a mais longe; a jangada deita na beira d'água
+    var cands: Array = []
+    for g in range(0, 360, 2):
+        var dv := Vector2.from_angle(deg_to_rad(float(g)))
+        var r: float = raio * 0.3
+        while r < self.lado * 0.5:
+            var q: Vector2 = dv * r
+            var h: float = _altura_local(q.x, q.y)
+            if h >= 0.25 and h <= 0.8:
+                cands.append(q)
+            r += 1.0
+    cands.sort_custom(func(a, b): return a.distance_squared_to(inicio) < b.distance_squared_to(inicio))
+    var pj := Vector2.INF
+    var eixo_j := Vector2.ZERO
+    for limite in [0.5, 0.9]:                       # primeiro areia quase plana (~14°); se não houver, até ~24°
+        if pj != Vector2.INF:
+            break
+        for q in cands:
+            if q.distance_to(inicio) < 8.0 or q.distance_to(inicio) > 160.0:
+                continue
+            var e := 1.0
+            var grad := Vector2(_altura_local(q.x + e, q.y) - _altura_local(q.x - e, q.y),
+                    _altura_local(q.x, q.y + e) - _altura_local(q.x, q.y - e))
+            if grad.length() < 0.01 or grad.length() > limite:
+                continue
+            var tang := Vector2(-grad.y, grad.x).normalized()      # ao longo da beira d'água
+            if ok.call(q, tang, 2.8, 0.8):
+                pj = q
+                eixo_j = tang
+                break
+    if OS.get_environment("DEPURAR_VILA") == "1":
+        print("jangada ", name, " candidatos=", cands.size(), " achou=", pj)
+    if pj == Vector2.INF:
+        return
+    var jangada: Node3D = ModelosTripo.carregar(DIR_VILA3D + "jangada.glb")
+    if jangada == null:
+        return
+    jangada.name = "Jangada"
+    jangada.transform = _no_chao(pj, eixo_j, 6.0, 0.06)
+    no.add_child(jangada)
+    _ocupado.append(Vector3(pj.x, pj.y, 3.0))
+    if not com_vila:
+        return
+    # âncora velha: só na vila principal, na areia perto da jangada
+    var ancora: Node3D = ModelosTripo.carregar(DIR_VILA3D + "ancora.glb", 0.2)
+    if ancora == null:
+        return
+    var pa := Vector2.INF
+    var lado_j := Vector2(-eixo_j.y, eixo_j.x)
+    for q in [pj + eixo_j * 4.6, pj - eixo_j * 4.6, pj + eixo_j * 5.5 + lado_j * 1.0, pj - eixo_j * 5.5 + lado_j * 1.0,
+            pj + eixo_j * 5.5 - lado_j * 1.0, pj - eixo_j * 5.5 - lado_j * 1.0, pj + eixo_j * 7.0, pj - eixo_j * 7.0]:
+        if ok.call(q, eixo_j, 0.9, 0.4):
+            pa = q
+            break
+    if pa == Vector2.INF:
+        ancora.free()
+        return
+    ancora.name = "AncoraVelha"
+    ancora.transform = _no_chao(pa, eixo_j.rotated(0.9), 2.0, 0.04)
+    no.add_child(ancora)
+    _ocupado.append(Vector3(pa.x, pa.y, 1.2))
+
+## ------------------------------------------------------------------ TESTE (14/12): estruturas do Tripo por ilha
+## (claude/estruturas_ilhas_tripo.md). Cada uma procura, em volta de um ponto que faz sentido na história da ilha,
+## um chão firme e quase plano, livre de casas, ruas, árvores, coqueiros e pedras, e fica de frente para o que importa.
+const DIR_ILHAS3D := "res://assets/ilhas3d/"
+## arquivo: [altura real (m), afundar (m), desnível máximo do chão (m)]
+const ESTRUTURAS := {
+    "banca_peixe.glb": [2.6, 0.06, 0.45], "bomba_diesel.glb": [2.0, 0.05, 0.4], "memorial.glb": [2.5, 0.08, 0.5],
+    "casa_gelo.glb": [2.7, 0.10, 0.6], "casa_forca.glb": [2.6, 0.10, 0.7], "cisterna.glb": [2.9, 0.10, 0.6],
+    "oratorio.glb": [1.8, 0.06, 0.6], "balanca.glb": [2.3, 0.05, 0.4], "oficina_redeiro.glb": [2.2, 0.06, 0.5],
+}
+
+func _estruturas_tripo() -> void:
+    if not tem_cais or OS.get_environment("SEM_ESTRUTURAS") == "1":
+        return
+    var dir := Vector2(-centro.x, -centro.z).normalized()       # da ilha para a origem do mundo (lado do cais)
+    var lado := Vector2(-dir.y, dir.x)
+    var pe := Vector2(cais_inicio.x - centro.x, cais_inicio.z - centro.z)
+    var ponta := Vector2(cais_ponta.x - centro.x, cais_ponta.z - centro.z)
+    var no := Node3D.new()
+    no.name = "EstruturasTripo"
+    add_child(no)
+    var postos: Array = []                     # [arquivo, alvo, para onde olha, busca (m), altura mínima do chão]
+    match nome:
+        "Vila do Porto":
+            postos.append(["banca_peixe.glb", pe - dir * 6.0 + lado * 6.0, ponta, 18.0, 0.4])
+            postos.append(["bomba_diesel.glb", pe - dir * 5.0 - lado * 6.0, ponta, 18.0, 0.4])
+            var cap := Vector2(float(LayoutPrincipal.CAPELA[0]), float(LayoutPrincipal.CAPELA[1]))
+            postos.append(["memorial.glb", cap + (cap.normalized()) * 9.0, cap + cap.normalized() * 60.0, 24.0, 1.2])
+        "Ilha das Rocas":
+            var barracao: Vector2 = pe - dir * 13.0 + lado * 8.0
+            if mundo.has("casas") and not mundo["casas"].is_empty():
+                barracao = Vector2(float(mundo["casas"][0]["x"]), float(mundo["casas"][0]["z"]))
+            postos.append(["casa_gelo.glb", barracao + lado * 7.5 + dir * 1.5, pe, 24.0, 0.4])
+            postos.append(["cisterna.glb", barracao - lado * 7.5 - dir * 2.0, barracao, 26.0, 0.5])
+            if _torre != null:
+                var t := Vector2(_torre.position.x, _torre.position.z)
+                postos.append(["casa_forca.glb", t + (pe - t).normalized() * 11.5, t, 20.0, 0.6, true])
+        "Ilha de São Pedro":
+            postos.append(["balanca.glb", pe - dir * 4.0 - lado * 5.0, ponta, 14.0, 0.4])
+            postos.append(["oficina_redeiro.glb", pe - dir * 6.0 - lado * 10.0, pe + dir * 20.0, 18.0, 0.5])
+            if _trilha_farol.size() >= 3:
+                var i: int = _trilha_farol.size() / 2
+                var a: Vector2 = _trilha_farol[i]
+                var b: Vector2 = _trilha_farol[i + 1]
+                var normal := Vector2(-(b - a).y, (b - a).x).normalized()
+                postos.append(["oratorio.glb", a.lerp(b, 0.5) + normal * 3.2, a.lerp(b, 0.5), 10.0, 1.0])
+    for p in postos:
+        _por_estrutura(no, p[0], p[1], p[2], p[3], p[4], p.size() > 5 and bool(p[5]))
+
+## "perto": o mais perto do alvo vale mais que o chão plano (a casa de força cola no alambrado da torre).
+func _por_estrutura(no: Node3D, arq: String, alvo: Vector2, olhar: Vector2, busca: float, h_min: float, perto: bool = false) -> void:
+    var m: Node3D = ModelosTripo.carregar(DIR_ILHAS3D + arq)
+    if m == null:
+        return
+    var ab := AABB()
+    var primeiro := true
+    for n in m.find_children("*", "MeshInstance3D", true, false):
+        var a: AABB = (n as MeshInstance3D).transform * (n as MeshInstance3D).get_aabb()
+        ab = a if primeiro else ab.merge(a)
+        primeiro = false
+    var dados: Array = ESTRUTURAS[arq]
+    var esc: float = float(dados[0]) / maxf(ab.size.y, 0.001)
+    var pegada: float = 0.5 * Vector2(ab.size.x, ab.size.z).length() * esc        # raio que cobre o modelo inteiro
+    var q: Vector2 = _lugar_plano(alvo, pegada, h_min, float(dados[2]), busca, perto)
+    if OS.get_environment("DEPURAR_VILA") == "1":
+        print("estrutura ", nome, " ", arq, " alvo ", alvo, " achou ", q, " pegada %.1f" % pegada)
+    if q == Vector2.INF:
+        m.free()
+        return
+    var hs: Array = _alturas_em_volta(q, pegada * 0.8)
+    var hmin: float = hs.min()
+    var hmed: float = 0.0
+    for h in hs:
+        hmed += float(h)
+    hmed /= float(hs.size())
+    var giro: float = atan2(olhar.x - q.x, olhar.y - q.y)            # +Z do modelo (a frente) olha para "olhar"
+    var centro_ab := Vector3(ab.position.x + ab.size.x * 0.5, ab.position.y, ab.position.z + ab.size.z * 0.5)
+    var raiz := Node3D.new()
+    raiz.name = arq.get_basename().capitalize().replace(" ", "")
+    var torto: float = float(hs.max()) - hmin
+    raiz.position = Vector3(q.x, lerpf(hmin, hmed, 0.5) - float(dados[1]) - 0.2 * maxf(0.0, torto - float(dados[2])), q.y)
+    raiz.rotation.y = giro
+    no.add_child(raiz)
+    m.scale = Vector3.ONE * esc
+    m.position = -centro_ab * esc
+    raiz.add_child(m)
+    _ocupado.append(Vector3(q.x, q.y, pegada))
+
+func _alturas_em_volta(q: Vector2, r: float) -> Array:
+    var hs: Array = [_altura_local(q.x, q.y)]
+    for k in 8:
+        var v := Vector2.from_angle(TAU * float(k) / 8.0) * r
+        hs.append(_altura_local(q.x + v.x, q.y + v.y))
+    return hs
+
+## Procura em anéis em volta do alvo o primeiro chão firme (acima de h_min), quase plano e livre de tudo. Se não houver,
+## tenta de novo aceitando um chão mais torto (a base do modelo afunda um pouco mais).
+func _lugar_plano(alvo: Vector2, pegada: float, h_min: float, desnivel: float, busca: float, perto: bool = false) -> Vector2:
+    var motivos := {"baixo": 0, "torto": 0, "ocupado": 0, "mundo": 0}
+    for folga in ([2.6] if perto else [1.0, 1.7, 2.6]):
+        var r := 0.0
+        while r <= busca * (1.0 if folga < 1.5 else 1.4):
+            var n: int = maxi(1, int(TAU * r / 1.5))
+            for k in n:
+                var q: Vector2 = alvo + Vector2.from_angle(TAU * float(k) / float(n) + 0.37) * r
+                var hs: Array = _alturas_em_volta(q, pegada * 0.85)
+                if hs.min() < h_min:
+                    motivos["baixo"] += 1
+                    continue
+                if hs.max() - hs.min() > desnivel * folga:
+                    motivos["torto"] += 1
+                    continue
+                if not _livre(q, pegada):
+                    motivos["ocupado"] += 1
+                    continue
+                if not _longe_do_mundo(q, pegada):
+                    motivos["mundo"] += 1
+                    continue
+                return q
+            r += 1.25
+    if OS.get_environment("DEPURAR_VILA") == "1":
+        print("  sem lugar perto de ", alvo, ": ", motivos)
+    return Vector2.INF
+
+## Confere as listas do mundo (árvores, coqueiros, pedras, moitas, postes e ruas), que na ilha principal vêm do
+## arquivo salvo e não passam por _ocupado.
+func _longe_do_mundo(q: Vector2, pegada: float) -> bool:
+    for cat in [["coqueiros", 1.6], ["pinheiros", 2.2], ["arvores", 2.6], ["moitas", 1.0], ["postes", 0.6]]:
+        for d in mundo.get(cat[0], []):
+            if Vector2(float(d[0]), float(d[1])).distance_to(q) < pegada + float(cat[1]):
+                return false
+    for pr in mundo.get("props", []):
+        var rp_raio: float = {"canoa": 2.9, "rede": 2.7, "banco": 1.2}.get(str(pr.get("tipo", "")), 1.0)
+        if Vector2(float(pr["x"]), float(pr["z"])).distance_to(q) < pegada + rp_raio:
+            return false
+    for d in mundo.get("pedras", []):
+        var rp := _rng_de(int(d[2])) if d.size() >= 3 else null
+        var e: float = 1.2
+        if rp != null:
+            e = rp.randf_range(0.5, 1.9) * (1.5 if rp.randf() < 0.12 else 1.0)
+        if d.size() >= 4:
+            e = [0.45, 1.1, 2.6][clampi(int(d[3]), 0, 2)] * 1.15
+        if Vector2(float(d[0]), float(d[1])).distance_to(q) < pegada + e * 1.3:
+            return false
+    for rua in mundo.get("ruas", []):
+        var pts: Array = rua.get("pts", [])
+        for i in range(pts.size() - 1):
+            var a := Vector2(float(pts[i][0]), float(pts[i][1]))
+            var b := Vector2(float(pts[i + 1][0]), float(pts[i + 1][1]))
+            var t: float = clampf((q - a).dot(b - a) / maxf((b - a).length_squared(), 0.001), 0.0, 1.0)
+            if q.distance_to(a.lerp(b, t)) < pegada * 0.8 + 2.0:        # pode ficar na beira da rua
+                return false
+    for c in mundo.get("casas", []):
+        var raio_casa: float = 7.5 if str(c.get("tipo", "casa")) in ["armazem", "mercado", "capela"] else 5.2
+        if Vector2(float(c["x"]), float(c["z"])).distance_to(q) < pegada + raio_casa:
+            return false
+    return true
+
+## Transform de um objeto deitado no chão inclinado: eixo Z do modelo no rumo dado, Y na normal do terreno.
+func _no_chao(q: Vector2, rumo: Vector2, escala: float, afunda: float) -> Transform3D:
+    var e := 0.8
+    var n := Vector3(-(_altura_local(q.x + e, q.y) - _altura_local(q.x - e, q.y)) / (2.0 * e), 1.0,
+            -(_altura_local(q.x, q.y + e) - _altura_local(q.x, q.y - e)) / (2.0 * e)).normalized()
+    n = n.lerp(Vector3.UP, 0.35).normalized()                 # inclina menos que o chão (a jangada é rígida)
+    var z := Vector3(rumo.x, 0.0, rumo.y)
+    z = (z - n * z.dot(n)).normalized()
+    var x: Vector3 = n.cross(z).normalized()
+    return Transform3D(Basis(x, n, z).scaled(Vector3.ONE * escala), Vector3(q.x, _altura_local(q.x, q.y) - afunda, q.y))
 
 ## Mirante discreto sobre a dorsal, com cerca de madeira e trilha de acesso.
 ## O marcador é puramente de exploração: não altera missões nem concede recompensas.
@@ -2604,6 +3220,9 @@ func acender(noite: float) -> void:
         _torre.definir_noite(intensidade)
     if _farol_material != null:
         _farol_material.emission_energy_multiplier = 12.0 * intensidade
+    if _farol_brilho_mat != null:
+        var k: float = 0.7 * intensidade                 # aditivo: forte demais vira um bloco branco
+        _farol_brilho_mat.albedo_color = Color(1.0 * k, 0.80 * k, 0.45 * k, 1.0)
     if _farol_foco != null:
         _farol_foco.light_energy = 13.0 * intensidade
     if _farol_halo != null:
@@ -2696,6 +3315,8 @@ static func ligar_todas_ao_mar(lista: Array, oceano: MeshInstance3D) -> void:
                 if v > dados[k]:
                     dados[k] = v
     var img := Image.create_from_data(n, n, false, Image.FORMAT_L8, dados)
+    if oceano.has_method("definir_fundo"):      # TESTE (física do mar): o barco lê o mesmo fundo que o shader
+        oceano.definir_fundo(dados, n, mn + Vector2.ONE * lado_m * 0.5, lado_m, FAIXA_COSTA)
     mat.set_shader_parameter("tex_costa", ImageTexture.create_from_image(img))
     mat.set_shader_parameter("costa_centro", mn + Vector2.ONE * lado_m * 0.5)
     mat.set_shader_parameter("costa_lado", lado_m)

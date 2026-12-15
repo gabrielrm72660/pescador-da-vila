@@ -109,11 +109,8 @@ func alternar() -> void:
         if som != null:
             som.salvar_mix()
 
-func _input(event: InputEvent) -> void:
-    if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F8 \
-            and preload("res://scripts/modo_dev.gd").ligado():       # v0.9.16: só no modo de teste
-        alternar()
-        get_viewport().set_input_as_handled()
+func _input(_event: InputEvent) -> void:
+    pass    # TESTE (15/12): o F8 virou a bruma; a mesa abre pelo painel ";" (Mesa de som)
 
 # ------------------------------------------------------------------------------------------------------- medidores
 
@@ -211,7 +208,7 @@ func _construir() -> void:
     coluna.add_theme_constant_override("separation", 6)
     margem.add_child(coluna)
     var titulo := Label.new()
-    titulo.text = "MESA DE SOM  [F8]"
+    titulo.text = "MESA DE SOM"
     titulo.add_theme_font_size_override("font_size", 20)
     coluna.add_child(titulo)
     var dica := Label.new()

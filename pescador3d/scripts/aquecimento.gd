@@ -30,6 +30,8 @@ func preparar(jogo: Node) -> void:
 		c.initial_velocity_max = 0.01
 		c.gravity = Vector3.ZERO
 		add_child(c)
+	if jogo.get("tempestade") != null:              # TESTE (14/12): o material do raio
+		jogo.tempestade.aquecer(self)
 	# vultos da bruma (os três barcos destruídos e o do Bento)
 	if jogo.get("fantasmas") != null:
 		var f: Node = jogo.fantasmas

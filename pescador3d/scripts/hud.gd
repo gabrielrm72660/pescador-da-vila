@@ -46,6 +46,8 @@ var cais_rel := Vector2.INF     # posição do cais em relação ao barco (m a b
 var cais_dist := 0.0
 var dica := ""                  # texto fixo acima dos botões (ex.: "E: atracar no cais")
 var combustivel := 1.0          # 0..1 do tanque
+var na_cabine := false          # TESTE (15/12): pilotando de dentro da cabine, a bússola de cima e o velocímetro somem
+                                # (o painel da cabine já tem os relógios de nós, diesel e a bússola)
 var litros := 0.0
 var especies_destaque: Array = []   # v0.6.0: espécies que a missão atual pede: piscam no radar
 var radar_alvos: Array = []     # {pos: Vector2(m a boreste, m à frente), mundo: Vector2(x, z), grande: bool}
@@ -180,13 +182,15 @@ func _draw() -> void:
     _ancorar(0.0, 0.0)
     _placa_barco()
     _ancorar(0.5, 0.0)
-    _bussola()
+    if not na_cabine:
+        _bussola()
     _ancorar(1.0, 0.0)
     _missao()
     _ancorar(0.0, 1.0)
     _radar()
     _ancorar(1.0, 1.0)
-    _velocimetro()
+    if not na_cabine:
+        _velocimetro()
     _ancorar(0.5, 1.0)
     _barra_botoes()
     _aviso()

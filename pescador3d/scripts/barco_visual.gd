@@ -129,6 +129,94 @@ static func _ilhas(v: PackedVector3Array, idx: PackedInt32Array) -> Array:
 		grupos[r].append(k)
 	return grupos.values()
 
+## ===== TESTE (dez/2026): "Estrela d'Alva refeito" — o barco antigo na disposição do modelo do Tripo (casa do leme na
+## FRENTE, mastro atrás dela com a retranca até um poste na popa, convés de trabalho atrás). O Gabriel achou o modelo
+## do Tripo cheio de defeitos (portas, texturas); aqui as peças são as do barco antigo, só mudadas de lugar:
+##  · a casa do leme inteira (paredes, janelas, teto, luzes, boia salva-vidas) anda DZ_CABINE;
+##  · o mastro (pé, mastro, luz do topo) anda DZ_MASTRO; os estais têm a ponta de cima levada junto;
+##  · a retranca, a vela enrolada e os nós esticam do mastro novo até PONTA_RETRANCA (poste na popa);
+##  · a carga do convés que ficaria dentro da casa nova (rede com boias, caixotes, barris, caixa térmica, estrado)
+##    anda DZ_CARGA para a popa, toda junta (a arrumação entre as peças não muda).
+## O interior em primeira pessoa (cabine.gd) foi feito para esta casa do leme: anda o mesmo DZ_CABINE e continua justo.
+const DZ_CABINE := -2.70
+const DZ_MASTRO := 1.70
+const DZ_CARGA := 3.20
+const PONTA_RETRANCA := 3.70
+static var ESTILO_NOVO := false          # cabine creme e teto de madeira, como o modelo do Tripo
+
+static func mover_para_frente(casco: MeshInstance3D) -> void:
+	var velha: Mesh = casco.mesh
+	if velha == null or velha.has_meta("frente"):
+		return
+	var pe_novo: float = RETRANCA_PE + DZ_MASTRO
+	var fator: float = (PONTA_RETRANCA - pe_novo) / (RETRANCA_PONTA - RETRANCA_PE)
+	var nova := ArrayMesh.new()
+	for i in velha.get_surface_count():
+		var arr: Array = velha.surface_get_arrays(i)
+		var mat: Material = velha.surface_get_material(i)
+		var nome: String = mat.resource_name if mat != null else ""
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		for ilha in _ilhas(v, idx):
+			var mn := Vector3(INF, INF, INF)
+			var mx := -mn
+			var c := Vector3.ZERO
+			for k in ilha:
+				mn = mn.min(v[k])
+				mx = mx.max(v[k])
+				c += v[k]
+			c /= float(ilha.size())
+			if nome == "corda" and mx.y > 3.5 and mn.z < -3.5:
+				for k in ilha:                                  # estai de proa: sai (o Gabriel pediu; com o mastro atrás
+					v[k] = mn                                   # da casa do leme ele só cruzava o teto até a proa)
+				continue
+			if mx.z - mn.z > 3.6:
+				continue                                       # casco, faixas, amurada, convés: ficam
+			# estais (cordas que sobem até o topo do mastro): a ponta de cima vai com o mastro
+			if nome == "corda" and mx.y > 3.5 and mn.y < 1.2 and mx.x - mn.x > 1.0:
+				for k in ilha:                                  # brandais (dos lados): vão inteiros com o mastro
+					v[k] = v[k] + Vector3(0.0, 0.0, DZ_MASTRO)
+				continue
+			if nome == "corda" and mx.y > 3.5:
+				for k in ilha:
+					var p: Vector3 = v[k]
+					if p.y > 3.3:
+						p.z += DZ_MASTRO
+					elif mn.y > 2.0:                       # amantilho: a ponta de baixo vai para a ponta da retranca
+						p.z = PONTA_RETRANCA - 0.08
+						p.y = 2.05
+					v[k] = p
+				continue
+			var dz: float = 0.0
+			if nome in ["madeira_escura", "metal", "luz_quente"] and absf(c.x) < 0.2 and c.z > -1.2 and c.z < -0.7:
+				dz = DZ_MASTRO                                  # pé do mastro, mastro, ferragem e luz do topo
+			elif nome in ["madeira_escura", "lona", "corda"] and mx.x <= 0.16 and mn.x >= -0.16 and mn.y >= 1.7 and mx.y <= 2.3:
+				for k in ilha:                                  # retranca, vela enrolada e os nós: esticam para a popa
+					var p: Vector3 = v[k]
+					p.z = pe_novo + (p.z - RETRANCA_PE) * fator
+					v[k] = p
+				continue
+			elif absf(c.x) <= 1.05 and c.z >= 0.78 and c.z <= 3.3 and mn.y >= 0.38:
+				dz = DZ_CABINE                                  # a casa do leme
+			elif absf(c.x) <= 1.05 and c.z >= -2.22 and c.z < 0.78 and mn.y >= 0.30 and mx.y < 1.6 and mx.z - mn.z < 1.5:
+				dz = DZ_CARGA                                   # carga do convés
+			if dz != 0.0:
+				for k in ilha:
+					v[k] = v[k] + Vector3(0.0, 0.0, dz)
+		arr[Mesh.ARRAY_VERTEX] = v
+		nova.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		nova.surface_set_material(nova.get_surface_count() - 1, mat)
+	nova.set_meta("altomar", true)
+	nova.set_meta("frente", true)
+	casco.mesh = nova
+
+## Poste da retranca na popa (forquilha), como no modelo do Tripo.
+static func _poste_popa(raiz: Node3D, madeira: Material) -> void:
+	_haste(raiz, Vector3(0.0, 0.44, PONTA_RETRANCA), Vector3(0.0, 1.93, PONTA_RETRANCA), 0.045, madeira)
+	_caixa(raiz, Vector3(0.0, 1.93, PONTA_RETRANCA), Vector3(0.30, 0.05, 0.08), madeira)
+	for x in [-0.13, 0.13]:
+		_caixa(raiz, Vector3(x, 2.02, PONTA_RETRANCA), Vector3(0.04, 0.16, 0.06), madeira)
+
 ## --------------------------------------------------------------------------------------------- pintura
 
 ## Textura e cor do Alto-Mar para uma peça do modelo (ou [] se a peça fica como está).
@@ -139,7 +227,12 @@ static func pintura(nome: String) -> Array:
 	if not ResourceLoader.exists(arq):
 		return []
 	var normal: String = DIR + String(PINTURA[nome][0]) + "_normal.png"
-	return [load(arq), load(normal) if ResourceLoader.exists(normal) else null, PINTURA[nome][1]]
+	var cor: Color = PINTURA[nome][1]
+	if ESTILO_NOVO and nome == "pintura_creme":
+		cor = Color(1.0, 0.91, 0.76)                    # tábuas creme
+	elif ESTILO_NOVO and nome == "pintura_laranja":
+		cor = Color(0.80, 0.58, 0.38)                   # teto de madeira
+	return [load(arq), load(normal) if ResourceLoader.exists(normal) else null, cor]
 
 ## --------------------------------------------------------------------------------------------- relevos e equipamentos
 
@@ -196,12 +289,18 @@ static func _moldura(pai: Node3D, centro: Vector3, dir: Vector3, fora: Vector3, 
 	# peitoril: sai mais da parede e é um pouco mais largo
 	_caixa(pai, centro + fora * 0.045 - cima * (alt * 0.5 + regua + 0.018), Vector3(larg + regua * 2.0 + 0.10, 0.035, 0.09), mat, base)
 
-static func equipar(bal: Node3D) -> void:
+static func equipar(bal: Node3D, deslocar: float = 0.0) -> void:
 	if bal.get_node_or_null("AltoMar") != null:
 		return
 	var raiz := Node3D.new()
 	raiz.name = "AltoMar"
 	bal.add_child(raiz)
+	var cab := raiz                               # o que vai preso à casa do leme anda com ela (barco refeito)
+	if deslocar != 0.0:
+		cab = Node3D.new()
+		cab.name = "CasaDoLeme"
+		cab.position = Vector3(0.0, 0.0, deslocar)
+		raiz.add_child(cab)
 	var marinho := _mat(Color(0.13, 0.19, 0.36))
 	var branco := _mat(Color(0.90, 0.90, 0.88))
 	var cinza := _mat(Color(0.34, 0.35, 0.37), 0.55, 0.3)
@@ -212,39 +311,39 @@ static func equipar(bal: Node3D) -> void:
 	var y1: float = y_cabine(1.80)
 	# janelas da frente (parede em z = 0,85, virada para a proa)
 	for x in [-0.50, 0.0, 0.50]:
-		_moldura(raiz, Vector3(x, (y0 + y1) * 0.5, 0.85), Vector3.LEFT, Vector3.FORWARD, 0.36, y1 - y0, marinho)
+		_moldura(cab, Vector3(x, (y0 + y1) * 0.5, 0.85), Vector3.LEFT, Vector3.FORWARD, 0.36, y1 - y0, marinho)
 	# janelas dos lados (x = ±0,84)
 	var s0: float = y_cabine(1.39)
 	var s1: float = y_cabine(1.79)
 	for lado in [-1.0, 1.0]:
 		for z in [1.47, 2.37]:
-			_moldura(raiz, Vector3(0.84 * lado, (s0 + s1) * 0.5, z), Vector3(0, 0, -lado), Vector3(lado, 0, 0), 0.46, s1 - s0, marinho)
+			_moldura(cab, Vector3(0.84 * lado, (s0 + s1) * 0.5, z), Vector3(0, 0, -lado), Vector3(lado, 0, 0), 0.46, s1 - s0, marinho)
 	# janela de trás, ao lado da porta (z = 3,05, virada para a popa)
 	var t0: float = y_cabine(1.41)
 	var t1: float = y_cabine(1.77)
-	_moldura(raiz, Vector3(0.46, (t0 + t1) * 0.5, 3.05), Vector3.RIGHT, Vector3.BACK, 0.30, t1 - t0, marinho)
-	_porta(raiz, marinho, latao, vidro)
+	_moldura(cab, Vector3(0.46, (t0 + t1) * 0.5, 3.05), Vector3.RIGHT, Vector3.BACK, 0.30, t1 - t0, marinho)
+	_porta(cab, marinho, latao, vidro)
 	# --- equipamentos do Alto-Mar, em cima do teto (que agora está em TETO_EM_CIMA)
 	var r: float = TETO_EM_CIMA
-	_haste(raiz, Vector3(0.38, r, 1.85), Vector3(0.38, r + 0.32, 1.85), 0.05, cinza)            # radar: coluna
+	_haste(cab, Vector3(0.38, r, 1.85), Vector3(0.38, r + 0.32, 1.85), 0.05, cinza)            # radar: coluna
 	var radar := Node3D.new()                     # v0.7.9: a antena do radar gira (barco.gd gira o nó "Radar")
 	radar.name = "Radar"
 	radar.position = Vector3(0.38, r + 0.36, 1.85)
 	radar.rotation.y = 0.5
-	raiz.add_child(radar)
+	cab.add_child(radar)
 	_caixa(radar, Vector3.ZERO, Vector3(1.05, 0.07, 0.15), branco)
 	_caixa(radar, Vector3(0.0, -0.02, 0.0), Vector3(0.16, 0.06, 0.16), cinza)
 	for x in [-0.72, 0.72]:                                                                     # antenas
-		_caixa(raiz, Vector3(x, r + 0.05, 2.95), Vector3(0.10, 0.10, 0.10), cinza)
-		_haste(raiz, Vector3(x, r + 0.1, 2.95), Vector3(x, r + 2.2, 2.98), 0.016, branco)
+		_caixa(cab, Vector3(x, r + 0.05, 2.95), Vector3(0.10, 0.10, 0.10), cinza)
+		_haste(cab, Vector3(x, r + 0.1, 2.95), Vector3(x, r + 2.2, 2.98), 0.016, branco)
 	var lente := _mat(Color(1.0, 0.95, 0.82), 0.3, 0.0, 0.0)          # v0.7.9: acende com a lanterna (barco.definir_holofotes)
 	lente.emission_enabled = true
 	lente.emission = Color(1.0, 0.92, 0.75)
 	lente.resource_name = "lente_holofote"
 	for x in [-0.55, 0.55]:                                                                     # holofotes
-		_caixa(raiz, Vector3(x, r + 0.05, 0.66), Vector3(0.06, 0.10, 0.06), cinza)
-		_caixa(raiz, Vector3(x, r + 0.14, 0.62), Vector3(0.24, 0.16, 0.14), cinza)
-		_caixa(raiz, Vector3(x, r + 0.14, 0.548), Vector3(0.19, 0.11, 0.01), lente)
+		_caixa(cab, Vector3(x, r + 0.05, 0.66), Vector3(0.06, 0.10, 0.06), cinza)
+		_caixa(cab, Vector3(x, r + 0.14, 0.62), Vector3(0.24, 0.16, 0.14), cinza)
+		_caixa(cab, Vector3(x, r + 0.14, 0.548), Vector3(0.19, 0.11, 0.01), lente)
 		var foco := SpotLight3D.new()
 		foco.name = "Holofote"
 		foco.light_color = Color(1.0, 0.93, 0.78)
@@ -256,7 +355,7 @@ static func equipar(bal: Node3D) -> void:
 		foco.position = Vector3(x, r + 0.14, 0.53)
 		foco.rotation.x = deg_to_rad(-7.0)                   # aponta para a proa (-Z), um pouco para baixo
 		foco.set_meta("lente", lente)
-		raiz.add_child(foco)
+		cab.add_child(foco)
 	var balsa := CylinderMesh.new()                                                             # balsa salva-vidas
 	balsa.top_radius = 0.21
 	balsa.bottom_radius = 0.21
@@ -265,7 +364,7 @@ static func equipar(bal: Node3D) -> void:
 	mb.mesh = balsa
 	mb.material_override = branco
 	mb.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(-0.42, r + 0.21, 1.72))
-	raiz.add_child(mb)
+	cab.add_child(mb)
 	var cinta := CylinderMesh.new()                                                             # cintas da balsa
 	cinta.top_radius = 0.218
 	cinta.bottom_radius = 0.218
@@ -275,13 +374,16 @@ static func equipar(bal: Node3D) -> void:
 		mc.mesh = cinta
 		mc.material_override = marinho
 		mc.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(-0.42, r + 0.21, 1.72 + dz))
-		raiz.add_child(mc)
-	# toldo na popa, preso ao beiral do teto
-	# (sem colunas até o convés: elas atravessavam a amurada; mãos-francesas saem da parede de trás da cabine)
-	for x in [-0.80, 0.80]:
-		_haste(raiz, Vector3(x, y_cabine(1.55), 3.06), Vector3(x * 1.12, r - 0.12, 3.74), 0.022, branco)
-		_haste(raiz, Vector3(x * 1.12, r - 0.12, 3.74), Vector3(x * 1.12, r - 0.12, 3.30), 0.022, branco)
-	_caixa(raiz, Vector3(0.0, r - 0.10, 3.50), Vector3(2.28, 0.035, 0.56), lona)
+		cab.add_child(mc)
+	if deslocar == 0.0:
+		# toldo na popa, preso ao beiral do teto
+		# (sem colunas até o convés: elas atravessavam a amurada; mãos-francesas saem da parede de trás da cabine)
+		for x in [-0.80, 0.80]:
+			_haste(raiz, Vector3(x, y_cabine(1.55), 3.06), Vector3(x * 1.12, r - 0.12, 3.74), 0.022, branco)
+			_haste(raiz, Vector3(x * 1.12, r - 0.12, 3.74), Vector3(x * 1.12, r - 0.12, 3.30), 0.022, branco)
+		_caixa(raiz, Vector3(0.0, r - 0.10, 3.50), Vector3(2.28, 0.035, 0.56), lona)
+	else:
+		_poste_popa(raiz, _mat(Color(0.42, 0.27, 0.16)))
 	# tampa do porão de gelo na proa
 	_caixa(raiz, Vector3(0.0, 0.66, -3.0), Vector3(1.15, 0.26, 0.85), branco)
 	for dz in [-0.25, 0.25]:

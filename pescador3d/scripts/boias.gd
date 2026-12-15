@@ -40,7 +40,12 @@ const TIPOS := {
     # lampejos: [início, duração] dentro do período (quando há mais de um lampejo por ciclo)
     "perigo": {"cor": Color(0.07, 0.07, 0.08), "luz": Color(1.0, 0.97, 0.86), "periodo": 5.0, "aceso": 0.5,
             "lampejos": [[0.0, 0.5], [1.0, 0.5]]},
+    # TESTE (15/12): farolete de perigo isolado no Recife da Agulha. Fixo nas pedras (não boia): pé de concreto, torre
+    # treliçada preta com faixa larga vermelha, duas esferas pretas no topo e a mesma luz branca Fl(2) 5 s.
+    "farolete": {"cor": Color(0.07, 0.07, 0.08), "luz": Color(1.0, 0.97, 0.86), "periodo": 5.0, "aceso": 0.5,
+            "lampejos": [[0.0, 0.5], [1.0, 0.5]], "fixo": true},
 }
+const FAROLETE_LUZ := 6.35       # m: altura da lanterna do farolete (sem ESCALA)
 const VERMELHO_PERIGO := Color(0.78, 0.13, 0.10)
 
 var dados_radar: Array = []      # {mundo: Vector2, cor: Color}: o radar do HUD desenha pontinhos
@@ -77,9 +82,13 @@ func configurar(ilhas: Array, oceano: Node) -> void:
 func posicoes_recifes() -> Array:
     var saida: Array = []
     for local in Recifes.LOCAIS:
-        if String(local["nome"]) != "Pedras do Quebra-Quilha":
+        if not String(local["nome"]) in ["Pedras do Quebra-Quilha", "Recife da Agulha"]:
             continue
         var c: Vector2 = local["centro"]
+        if String(local["nome"]) == "Recife da Agulha":
+            if OS.get_environment("SEM_AGULHA") != "1":
+                saida.append({"tipo": "farolete", "pos": Vector3(c.x, 0.0, c.y)})
+            continue
         var lado: Vector2 = (VILA_DO_PORTO - c).normalized()
         var p: Vector2 = c + lado * (float(local["raio"]) + 2.0)
         saida.append({"tipo": "perigo", "pos": Vector3(p.x, 0.0, p.y)})
@@ -87,19 +96,22 @@ func posicoes_recifes() -> Array:
 
 func _nova_boia(tipo: String, pos: Vector3, indice: int) -> void:
     var d: Dictionary = TIPOS[tipo]
+    var fixo: bool = bool(d.get("fixo", false))
+    var escala: float = 1.0 if fixo else ESCALA
+    var altura_luz: float = FAROLETE_LUZ if fixo else ALTURA_LUZ * ESCALA
     var raiz := Node3D.new()
     raiz.name = "Boia_" + tipo
     raiz.position = pos
     add_child(raiz)
     var corpo := MeshInstance3D.new()
     corpo.name = "Corpo"
-    corpo.mesh = _malha(tipo)
+    corpo.mesh = _malha_farolete() if fixo else _malha(tipo)
     var material := ShaderMaterial.new()
     material.shader = SHADER_BOIA
     material.set_shader_parameter("semente", float(indice) * 3.17 + 0.5)
     corpo.material_override = material
-    corpo.scale = Vector3.ONE * ESCALA
-    corpo.visibility_range_end = 1100.0
+    corpo.scale = Vector3.ONE * escala
+    corpo.visibility_range_end = 1400.0 if fixo else 1100.0
     corpo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     raiz.add_child(corpo)
     var material_luz := StandardMaterial3D.new()
@@ -123,8 +135,8 @@ func _nova_boia(tipo: String, pos: Vector3, indice: int) -> void:
     esfera.radius = 0.13
     esfera.height = 0.30
     esfera.is_hemisphere = false
-    lanterna.position = Vector3(0.0, ALTURA_LUZ * ESCALA, 0.0)
-    lanterna.scale = Vector3.ONE * ESCALA
+    lanterna.position = Vector3(0.0, altura_luz, 0.0)
+    lanterna.scale = Vector3.ONE * (1.9 if fixo else ESCALA)
     lanterna.visibility_range_end = 1100.0
     lanterna.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     raiz.add_child(lanterna)
@@ -135,21 +147,23 @@ func _nova_boia(tipo: String, pos: Vector3, indice: int) -> void:
     brilho.no_depth_test = false
     brilho.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     brilho.modulate = Color(d["luz"], 0.0)
-    brilho.position = Vector3(0.0, ALTURA_LUZ * ESCALA, 0.0)
+    brilho.position = Vector3(0.0, altura_luz, 0.0)
     brilho.pixel_size = 0.05
     brilho.visible = false
     raiz.add_child(brilho)
-    _pintar_numero(raiz, tipo)
-    _boias.append({"no": raiz, "tipo": tipo, "luz": material_luz, "brilho": brilho, "periodo": float(d["periodo"]),
+    if not fixo:
+        _pintar_numero(raiz, tipo)
+    _boias.append({"no": raiz, "tipo": tipo, "fixo": fixo, "luz": material_luz, "brilho": brilho, "periodo": float(d["periodo"]),
             "aceso": float(d["aceso"]), "lampejos": d.get("lampejos", []), "fase": fmod(float(indice) * 1.37, float(d["periodo"])), "y": 0.0, "rx": 0.0, "rz": 0.0,
             "ancora": Vector2(pos.x, pos.z), "desl": Vector2.ZERO, "vel": Vector2.ZERO, "inc": Vector2.ZERO, "vinc": Vector2.ZERO})
     var cor_radar: Color = Color(d["luz"])
     if tipo == "seguro":
         cor_radar = Color(0.95, 0.92, 0.85)
-    elif tipo == "perigo":
+    elif tipo == "perigo" or tipo == "farolete":
         cor_radar = Color(1.0, 0.35, 0.28)
     dados_radar.append({"mundo": Vector2(pos.x, pos.z), "cor": cor_radar})
-    _acomodar(_boias[_boias.size() - 1], 0.0)
+    if not fixo:
+        _acomodar(_boias[_boias.size() - 1], 0.0)
 
 ## À noite (0 a 1) as luzes passam a piscar.
 func acender(noite: float) -> void:
@@ -168,7 +182,7 @@ func _process(delta: float) -> void:
     for b in _boias:
         var no: Node3D = b["no"]
         var dist: float = no.global_position.distance_to(olho)
-        if dist < DISTANCIA_PERTO:
+        if dist < DISTANCIA_PERTO and not b.get("fixo", false):
             _acomodar(b, delta)
         if pisca and _noite > 0.02:
             var t_ciclo: float = fmod(_tempo + float(b["fase"]), float(b["periodo"]))
@@ -198,6 +212,8 @@ func empurrar(i: int, dir: Vector2, pen: float, aproxima: float) -> void:
     if i < 0 or i >= _boias.size():
         return
     var b: Dictionary = _boias[i]
+    if b.get("fixo", false):                     # o farolete não sai do lugar
+        return
     var desl: Vector2 = b["desl"]
     if (desl + dir * pen).length() < FOLGA_CORRENTE * 1.2:
         b["desl"] = desl + dir * pen
@@ -208,6 +224,8 @@ func _physics_process(delta: float) -> void:
     if delta <= 0.0:
         return
     for b in _boias:
+        if b.get("fixo", false):                 # o farolete é obstáculo do fundo (recifes.gd), não boia
+            continue
         _mover(b, delta)
         if barco != null:
             _contato(b, delta)
@@ -535,6 +553,102 @@ func _malha(tipo: String) -> ArrayMesh:
                 var barra := BoxMesh.new()
                 barra.size = Vector3(0.7, 0.1, 0.1)
                 pecas.append(_peca(barra, Transform3D(Basis(Vector3.BACK, deg_to_rad(45.0 * float(sinal))), Vector3(0.0, 3.95, 0.0)), cor, PINTADO))
+    return Mesclador._juntar(pecas)
+
+## TESTE (15/12): o farolete do Recife da Agulha, em metros de verdade. Pé de concreto nas pedras (de −3 a +1 m),
+## torre treliçada de 4 pernas até 6 m, preta com faixa larga vermelha de chapa, plataforma com guarda-corpo, lanterna
+## a 6,35 m, painel solar e o sinal de topo de perigo isolado: duas esferas pretas, uma sobre a outra.
+func _malha_farolete() -> ArrayMesh:
+    var preto := Color(0.08, 0.08, 0.09)
+    var vermelho := VERMELHO_PERIGO
+    var concreto := Color(0.60, 0.58, 0.54)
+    var pecas: Array = []
+    var pe := CylinderMesh.new()
+    pe.top_radius = 1.55
+    pe.bottom_radius = 1.9
+    pe.height = 4.0
+    pe.radial_segments = 20
+    pecas.append(_peca(pe, Transform3D(Basis(), Vector3(0.0, -1.0, 0.0)), concreto, GALVANIZADO))
+    var tampo := CylinderMesh.new()
+    tampo.top_radius = 1.6
+    tampo.bottom_radius = 1.6
+    tampo.height = 0.12
+    tampo.radial_segments = 20
+    pecas.append(_peca(tampo, Transform3D(Basis(), Vector3(0.0, 1.06, 0.0)), concreto.darkened(0.15), GALVANIZADO))
+    var y0: float = 1.1
+    var y1: float = 6.0
+    var r0: float = 1.05
+    var r1: float = 0.42
+    var niveis: Array = [y0, 2.3, 3.5, 4.7, y1]
+    for k in 4:
+        var a: float = TAU * float(k) / 4.0 + PI * 0.25
+        var a2: float = a + TAU / 4.0
+        pecas.append(_barra(Vector3(cos(a) * r0, y0, sin(a) * r0), Vector3(cos(a) * r1, y1, sin(a) * r1), 0.07, preto, PINTADO))
+        for j in niveis.size() - 1:
+            var ya: float = niveis[j]
+            var yb: float = niveis[j + 1]
+            var ra: float = lerpf(r0, r1, (ya - y0) / (y1 - y0))
+            var rb: float = lerpf(r0, r1, (yb - y0) / (y1 - y0))
+            pecas.append(_barra(Vector3(cos(a) * ra, ya, sin(a) * ra), Vector3(cos(a2) * rb, yb, sin(a2) * rb), 0.035, preto, PINTADO))
+            pecas.append(_barra(Vector3(cos(a) * ra, ya, sin(a) * ra), Vector3(cos(a2) * ra, ya, sin(a2) * ra), 0.035, preto, PINTADO))
+    # faixa larga vermelha (chapas cheias: é a cor que se vê de longe)
+    var faixa := CylinderMesh.new()
+    faixa.top_radius = lerpf(r0, r1, (4.3 - y0) / (y1 - y0)) + 0.05
+    faixa.bottom_radius = lerpf(r0, r1, (3.0 - y0) / (y1 - y0)) + 0.05
+    faixa.height = 1.3
+    faixa.radial_segments = 4
+    pecas.append(_peca(faixa, Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3(0.0, 3.65, 0.0)), vermelho, PINTADO))
+    var chapa := CylinderMesh.new()                      # chapas pretas em cima e embaixo da faixa
+    chapa.top_radius = lerpf(r0, r1, (5.6 - y0) / (y1 - y0)) + 0.05
+    chapa.bottom_radius = lerpf(r0, r1, (4.3 - y0) / (y1 - y0)) + 0.05
+    chapa.height = 1.3
+    chapa.radial_segments = 4
+    pecas.append(_peca(chapa, Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3(0.0, 4.95, 0.0)), preto, PINTADO))
+    var chapa2 := CylinderMesh.new()
+    chapa2.top_radius = lerpf(r0, r1, (3.0 - y0) / (y1 - y0)) + 0.05
+    chapa2.bottom_radius = lerpf(r0, r1, (1.7 - y0) / (y1 - y0)) + 0.05
+    chapa2.height = 1.3
+    chapa2.radial_segments = 4
+    pecas.append(_peca(chapa2, Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3(0.0, 2.35, 0.0)), preto, PINTADO))
+    # plataforma, guarda-corpo, lanterna, painel solar
+    var plat := CylinderMesh.new()
+    plat.top_radius = 0.75
+    plat.bottom_radius = 0.75
+    plat.height = 0.08
+    plat.radial_segments = 16
+    pecas.append(_peca(plat, Transform3D(Basis(), Vector3(0.0, 6.04, 0.0)), preto, GALVANIZADO))
+    for k in 8:
+        var a: float = TAU * float(k) / 8.0
+        pecas.append(_barra(Vector3(cos(a) * 0.72, 6.08, sin(a) * 0.72), Vector3(cos(a) * 0.72, 6.75, sin(a) * 0.72), 0.02, preto, GALVANIZADO))
+    var corrimao := TorusMesh.new()
+    corrimao.inner_radius = 0.70
+    corrimao.outer_radius = 0.74
+    corrimao.rings = 20
+    corrimao.ring_segments = 5
+    pecas.append(_peca(corrimao, Transform3D(Basis(), Vector3(0.0, 6.75, 0.0)), preto, GALVANIZADO))
+    var base_luz := CylinderMesh.new()
+    base_luz.top_radius = 0.16
+    base_luz.bottom_radius = 0.2
+    base_luz.height = 0.2
+    base_luz.radial_segments = 12
+    pecas.append(_peca(base_luz, Transform3D(Basis(), Vector3(0.0, 6.16, 0.0)), preto, GALVANIZADO))
+    var tampa := CylinderMesh.new()
+    tampa.top_radius = 0.18
+    tampa.bottom_radius = 0.3
+    tampa.height = 0.08
+    tampa.radial_segments = 12
+    pecas.append(_peca(tampa, Transform3D(Basis(), Vector3(0.0, 6.62, 0.0)), preto, GALVANIZADO))
+    var painel := BoxMesh.new()
+    painel.size = Vector3(0.8, 0.04, 0.55)
+    pecas.append(_peca(painel, Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-40.0)), Vector3(0.0, 5.7, 0.78)), preto, PAINEL))
+    pecas.append(_barra(Vector3(0.0, 6.66, 0.0), Vector3(0.0, 7.75, 0.0), 0.05, preto, GALVANIZADO))
+    for k in 2:
+        var esf := SphereMesh.new()
+        esf.radius = 0.3
+        esf.height = 0.6
+        esf.radial_segments = 14
+        esf.rings = 7
+        pecas.append(_peca(esf, Transform3D(Basis(), Vector3(0.0, 7.05 + 0.68 * float(k), 0.0)), preto, PINTADO))
     return Mesclador._juntar(pecas)
 
 ## Barra cilíndrica de pa até pb.

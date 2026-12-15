@@ -112,6 +112,17 @@ func _montar(lista: VBoxContainer) -> void:
 	_botao(g, "Noite de bruma", _noite_de_bruma)
 	_botao(g, "Clima: próximo", func(): _aviso("Clima: " + String(jogo.clima.alternar_clima())))
 	_botao(g, "Clima: automático", func(): jogo.clima.definir_clima(0))
+	_botao(g, "Raio a 100 m", func(): jogo.tempestade.disparar(100.0))       # TESTE (14/12): estudo de tempestades
+	_botao(g, "Raio a 450 m", func(): jogo.tempestade.disparar(450.0))
+	_botao(g, "Raio a 1800 m", func(): jogo.tempestade.disparar(1800.0))
+	_botao(g, "Estado do mar (era F6)", func(): _aviso("Estado do mar: " + String(jogo.oceano.alternar_estado())))
+	# TESTE (15/12): F8 e F10 viraram outras coisas; a mesa de som e o painel gráfico de teste abrem por aqui
+	_botao(g, "Mesa de som (era F8)", func():
+		alternar()
+		jogo.graficos.mesa.alternar())
+	_botao(g, "Painel gráfico de teste (era F10)", func():
+		alternar()
+		jogo.graficos.alternar())
 	_botao(g, "Tempestade", func(): _aviso(String(jogo.oceano.testar_tempestade())))
 	_botao(g, "Mar: próximo", func(): _aviso("Mar: " + String(jogo.oceano.alternar_estado())))
 
