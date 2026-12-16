@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://xphpudh7gqjq"
-path="res://.godot/imported/lamparina_0.png-bca59b93195ee131d85c4b1090f92445.ctex"
+path.s3tc="res://.godot/imported/lamparina_0.png-bca59b93195ee131d85c4b1090f92445.s3tc.ctex"
+path.etc2="res://.godot/imported/lamparina_0.png-bca59b93195ee131d85c4b1090f92445.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "324d1392e07a2475467326c279b74f1a"
@@ -14,17 +16,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cabine/lamparina_0.png"
-dest_files=["res://.godot/imported/lamparina_0.png-bca59b93195ee131d85c4b1090f92445.ctex"]
+dest_files=["res://.godot/imported/lamparina_0.png-bca59b93195ee131d85c4b1090f92445.s3tc.ctex", "res://.godot/imported/lamparina_0.png-bca59b93195ee131d85c4b1090f92445.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=2048
+detect_3d/compress_to=0

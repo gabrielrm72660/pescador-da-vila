@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bbs5r18ecre3x"
-path="res://.godot/imported/boia_0.png-b754bfc37ab07f20df6803ae9321c2de.ctex"
+path.s3tc="res://.godot/imported/boia_0.png-b754bfc37ab07f20df6803ae9321c2de.s3tc.ctex"
+path.etc2="res://.godot/imported/boia_0.png-b754bfc37ab07f20df6803ae9321c2de.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "eb5c37d90641b25ec09f0fdfea9dd650"
@@ -14,17 +16,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/cabine/boia_0.png"
-dest_files=["res://.godot/imported/boia_0.png-b754bfc37ab07f20df6803ae9321c2de.ctex"]
+dest_files=["res://.godot/imported/boia_0.png-b754bfc37ab07f20df6803ae9321c2de.s3tc.ctex", "res://.godot/imported/boia_0.png-b754bfc37ab07f20df6803ae9321c2de.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=2048
+detect_3d/compress_to=0

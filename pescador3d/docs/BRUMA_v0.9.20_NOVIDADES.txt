@@ -1,0 +1,30 @@
+BRUMA v0.9.20 — NOVIDADES (16/12/2026)
+Jogo mais leve: texturas dos modelos 3D comprimidas para a placa de vídeo. Base: v0.9.19.
+
+O PROBLEMA
+As texturas que o Godot tira dos modelos do Tripo (.glb) eram importadas "sem perda". No disco isso dava ~5 MB por
+textura de 2048 px, e na placa de vídeo cada uma virava RGBA sem compressão (~21 MB com mipmaps): quase 1 GB só nas
+texturas dos modelos. O Godot troca sozinho para a compressão de placa de vídeo quando o editor percebe que a
+textura é usada em 3D, mas o jogo é importado sem editor (Actions e testes), então isso nunca acontecia.
+
+O QUE ENTROU
+1. ferramentas/texturas_leves.py: lê os .glb, descobre o papel de cada textura (cor, normal, metal-rugosidade) e
+   ajusta o .import de cada uma para "VRAM comprimida" (S3TC/BPTC no PC, ETC2/ASTC no Android). As normais usam o
+   modo de normal map (RGTC). 102 texturas.
+2. Tamanho pela distância de onde o jogador vê (lado maior, cor / normal / metal-rugosidade):
+   - ilhas3d (estruturas, faróis, Agulha): 1024 / 1024 / 1024
+   - recifes (corais, lajes, rochedos, canhão): 1024 / 512 / 512
+   - vila3d (jangada, âncora, cabeço): 1024 / 1024 / 512
+   - cabine (primeira pessoa): 2048 / 1024 / 1024
+   - barco: tamanho igual (já era 1024 / 512); letreiros (matrícula, bandeira, nome) continuam sem perda.
+3. Saíram 3 texturas do painel antigo da cabine (painel_59ed…), que nenhum modelo usava (8 MB).
+4. ferramentas/sondas/peso_previa.gd: 36 fotos fixas (cabine, cabine com zoom, barco por fora, cada estrutura,
+   faróis, jangada, âncora, cabeço, laje, rochedo, canhão, Agulha e corais) para comparar antes e depois.
+
+MEDIDO
+- O que vai dentro do jogo: 304 MB → 151 MB (Windows e Android).
+- Memória de vídeo das texturas dos modelos: ~930 MB → ~55 MB (cálculo).
+- Memória do processo na regressão sonda2 (compatibilidade, 1280x720): pico 3,7 GB → 2,7 GB.
+- 36 fotos antes/depois: todas acima de 41 dB de PSNR; a única diferença visível, ampliando 2x, é um granulado leve
+  nas caixas azuis da oficina do redeiro.
+- Regressão sonda2: pescou, vendeu, comprou e salvou; 0 SCRIPT ERROR.
