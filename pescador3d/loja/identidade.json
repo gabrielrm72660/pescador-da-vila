@@ -1,7 +1,7 @@
 {
   "_LEIA": "Preencha com o que a Partner Center mostra em: seu app > Product management > Product identity. Enquanto estiver vazio, o Actions gera um pacote de teste (instala em modo desenvolvedor, mas a Store recusa).",
-  "nome_exibicao": "Bruma",
-  "nome_pacote": "",
-  "publicador": "",
-  "nome_publicador": ""
+  "nome_exibicao": "Bruma: Pescador",
+  "nome_pacote": "GabrielR72660.BrumaPescador",
+  "publicador": "CN=C32E361F-2EDA-497A-ABA5-478F5DA23CE3",
+  "nome_publicador": "GabrielR72660"
 }
