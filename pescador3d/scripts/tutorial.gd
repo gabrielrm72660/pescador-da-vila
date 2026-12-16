@@ -79,11 +79,11 @@ func _k(id: String) -> String:
 func _frase() -> String:
 	match passo:
 		SAIR:
-			return T.t("Saia do cais: %s acelera, %s e %s viram, %s dá ré.") % [_k("acelerar"), _k("esquerda"), _k("direita"), _k("re")]
+			return T.t("Saia do cais: %s sobe a manete (ela fica onde você soltar), %s e %s viram, %s desce a manete.") % [_k("acelerar"), _k("esquerda"), _k("direita"), _k("re")]
 		ACHAR:
 			return T.t("No radar, no canto da tela, os peixinhos são cardumes. Vá até o mais perto.")
 		REDUZIR:
-			return T.t("Chegou no cardume. Reduza: acima de 2 nós o peixe foge. Solte %s ou segure %s.") % [_k("acelerar"), _k("frear")]
+			return T.t("Chegou no cardume. Reduza: acima de 2 nós o peixe foge. Desça a manete com %s ou corte com %s.") % [_k("re"), _k("frear")]
 		LANCAR:
 			return T.t("Aperte %s para lançar a linha.") % _k("pescar")
 		ANEL:

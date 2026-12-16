@@ -1,0 +1,27 @@
+BRUMA v0.9.22 — NOVIDADES (16/12/2026)
+Manete no W/S e andar dentro do barco. Base: v0.9.21. Testado antes na cópia de teste do mar (versões 20 e 21).
+
+1. MANETE
+   - W sobe a força do motor aos poucos (do zero à toda força em ~2 s) e SOLTAR MANTÉM: o barco segue na mesma marcha.
+   - S desce. Descendo, a manete para no zero; para engatar a ré, solte o S e aperte de novo (o mesmo voltando da ré).
+   - Espaço corta o motor. Ancorar e atracar também zeram a manete.
+   - O diesel é gasto pela força: navegar a 60% gasta bem menos por quilômetro que a toda força.
+   - Na cabine: manete de verdade no painel, à direita (inclina para a proa com força, para você na ré).
+   - Em 3ª pessoa: a barra verde do velocímetro é a manete ("manete 60%"; laranja na ré).
+   - Controle: gatilho direito (ou o analógico para a frente) sobe; gatilho esquerdo desce.
+   - As dicas do tutorial sobre acelerar e reduzir foram reescritas para a manete (4 idiomas).
+
+2. ANDAR DENTRO DO BARCO (primeira pessoa)
+   - [T] solta o timão: W A S D andam pela cabine e pelo convés da popa; o mouse olha em volta (360°).
+     O barco segue na manete, em linha reta. [T] perto do timão volta a pilotar.
+   - A porta da cabine (atrás, à esquerda) passa com um piscar escuro.
+   - A cabine é baixa: lá dentro se anda meio curvado; na porta e embaixo da retranca a cabeça abaixa.
+   - No convés o velocímetro e a manete voltam para o canto da tela.
+   - Trocar de câmera, pescar ou atracar devolve ao timão.
+   - O barco não desvia sozinho: embalado e sem ninguém no timão, ele bate.
+   - Teclas: "Soltar / pegar o timão" é nova em Opções > Teclas (T). No controle ainda não há botão padrão.
+   - O que pode e o que não pode pisar vem de assets/barco/andar_barco.png (1 pixel = 5 cm), medido na malha do barco.
+
+TESTES
+- ferramentas/sondas/manete_teste.gd e andar_teste.gd (teclas físicas de verdade): 7/7 cada.
+- Regressão sonda2: pescou, vendeu, comprou e salvou; 0 SCRIPT ERROR.

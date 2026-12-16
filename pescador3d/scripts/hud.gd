@@ -29,6 +29,7 @@ var nome_barco := "Estrela d'Alva"
 var rumo := 0.0                 # graus, 0 = norte
 var nos := 0.0
 var fracao_motor := 0.0         # 0..1: quanto do motor está em uso (velocímetro)
+var manete := 0.0               # TESTE (16/12): -1 (ré) .. 1 (toda força): a barra verde do velocímetro
 var saude := 100.0              # saúde do casco (0..100): a barra da placa do barco
 var distancia := 0.0
 var missao_titulo := "Primeira Missão"
@@ -606,7 +607,11 @@ func _velocimetro() -> void:
     _texto(Vector2(x + 78.0, y + 50.0), ("%.1f" % nos).replace(".", ","), 42, CREME, HORIZONTAL_ALIGNMENT_LEFT, -1.0, true)
     var larg := _fonte_titulo.get_string_size(("%.1f" % nos), HORIZONTAL_ALIGNMENT_LEFT, -1, 42).x
     _texto(Vector2(x + 86.0 + larg, y + 48.0), T.t("nós"), 24, CREME)
-    _barra(Rect2(x + 76.0, y + 60.0, 128.0, 12.0), fracao_motor, VERDE)
+    # TESTE (16/12): a barra é a manete (W sobe, S desce, soltar mantém); na ré ela fica laranja
+    var ma: float = clampf(manete, -1.0, 1.0)
+    _barra(Rect2(x + 76.0, y + 60.0, 128.0, 12.0), absf(ma), VERDE if ma >= 0.0 else LARANJA)
+    var rotulo_manete: String = (T.t("manete %d%%") if ma >= 0.0 else T.t("ré %d%%")) % roundi(absf(ma) * 100.0)
+    _texto(Vector2(x + 76.0, y + 84.0), rotulo_manete, 15, Color(CREME, 0.85))
 
 func _barra_botoes() -> void:
     if not botoes_visiveis:

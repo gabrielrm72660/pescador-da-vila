@@ -4,6 +4,13 @@ extends Node3D
 ## A cena o gira para Y-cima e proa voltada a -Z.
 
 @export var velocidade_maxima: float = 5.7  # m/s ≈ 11 nós
+## TESTE (16/12): manete. W sobe a força aos poucos, S desce; soltar mantém. Descendo, para no zero: para engatar a
+## ré solta o S e aperta de novo (e o mesmo voltando da ré). Espaço (frear) corta para o zero.
+const MANETE_TAXA := 0.45                   # por segundo com a tecla inteira: do zero à toda força em ~2,2 s
+var manete: float = 0.0                     # -1 (ré toda) .. 0 (neutro) .. 1 (toda força)
+## TESTE (16/12): false enquanto o pescador anda pelo barco: W/S/A/D movem ele, a manete fica e o leme volta ao meio.
+var no_timao := true
+var _manete_trava := false
 @export var velocidade_re: float = 1.65
 @export var aceleracao: float = 1.15
 @export var desaceleracao: float = 0.90
@@ -363,12 +370,19 @@ func _fisica_passo(delta: float) -> void:
             acelerador = 1.0
         if Teclas.segurando("re"):
             re = 1.0
+        if not no_timao:
+            acelerador = 0.0
+            re = 0.0
 
-        var meta_velocidade: float = 0.0
-        if acelerador > 0.0:
-            meta_velocidade = velocidade_maxima
-        elif re > 0.0:
-            meta_velocidade = -velocidade_re
+        if acelerador > 0.0 and re <= 0.0:
+            _mover_manete(acelerador * MANETE_TAXA * delta)
+        elif re > 0.0 and acelerador <= 0.0:
+            _mover_manete(-re * MANETE_TAXA * delta)
+        else:
+            _manete_trava = false
+        if Teclas.segurando("frear"):
+            manete = 0.0
+        var meta_velocidade: float = velocidade_maxima * manete if manete >= 0.0 else velocidade_re * manete
         # combustível: gasta conforme o motor trabalha; vazio, o barco só se arrasta
         var esforco: float = absf(meta_velocidade) / velocidade_maxima
         if combustivel > 0.0:
@@ -407,7 +421,7 @@ func _fisica_passo(delta: float) -> void:
             taxa = 4.2
         # Um motor diesel ganha torque progressivamente. Evita que o barco
         # salte de 0 para 12-14 nós em poucos segundos após a partida.
-        var comando_motor: float = 1.0 if (acelerador > 0.0 or re > 0.0) else 0.0
+        var comando_motor: float = 1.0 if absf(manete) > 0.01 else 0.0
         _acelerador_suave = move_toward(_acelerador_suave, comando_motor, (0.85 if comando_motor > 0.0 else 1.8) * delta)
         if meta_velocidade != 0.0 and not Teclas.segurando("frear"):
             taxa *= lerpf(0.35, 1.0, _acelerador_suave)
@@ -431,11 +445,12 @@ func _fisica_passo(delta: float) -> void:
         leme = 0.0
         var esq: String = "barco_esquerda" if InputMap.has_action("barco_esquerda") else "ui_left"
         var dir: String = "barco_direita" if InputMap.has_action("barco_direita") else "ui_right"
-        if Teclas.segurando("esquerda"):
-            leme += 1.0
-        if Teclas.segurando("direita"):
-            leme -= 1.0
-        leme += Input.get_action_strength(esq) - Input.get_action_strength(dir)
+        if no_timao:
+            if Teclas.segurando("esquerda"):
+                leme += 1.0
+            if Teclas.segurando("direita"):
+                leme -= 1.0
+            leme += Input.get_action_strength(esq) - Input.get_action_strength(dir)
         leme = clampf(leme + puxao_leme, -1.0, 1.0)
         var fator_giro: float = clampf(absf(velocidade) / 2.3, 0.0, 1.0)
         var giro_desejado: float = leme * giro_maximo * fator_giro * signf(velocidade)
@@ -638,7 +653,18 @@ func receber_batida(dv: Vector3, ponto: Vector3, intensidade: float, motivo: Str
 
 ## TESTE: âncora. O barco fica preso: com o cabo frouxo ele anda solto (a corrente e a onda ainda mexem); esticou,
 ## o cabo puxa de volta e corta a velocidade para fora; e a proa vai virando para a âncora, como um barco fundeado.
+## A manete anda "d" (fração); cruzando o neutro ela para no zero e trava até soltar a tecla.
+func _mover_manete(d: float) -> void:
+    if _manete_trava:
+        return
+    var antes: float = manete
+    manete = clampf(manete + d, -1.0, 1.0)
+    if (antes > 0.0 and manete <= 0.0) or (antes < 0.0 and manete >= 0.0):
+        manete = 0.0
+        _manete_trava = true
+
 func lancar_ancora() -> void:
+    manete = 0.0
     ancorado = true
     var frente := Vector2(-global_transform.basis.z.x, -global_transform.basis.z.z).normalized()
     _ancora = Vector2(global_position.x, global_position.z) + frente * 2.0       # cai logo à frente da proa
@@ -680,8 +706,9 @@ func _segurar_na_ancora(delta: float) -> void:
 var _parado_no_porto: bool = false
 var _ponto_parado := Vector2.ZERO
 func _parar_no_porto(delta: float) -> void:
-    var mexendo: bool = Teclas.segurando("acelerar") or Teclas.segurando("re") or Teclas.segurando("esquerda") or Teclas.segurando("direita") \
-            or Input.get_action_strength("barco_acelerar") > 0.05 or Input.get_action_strength("barco_re") > 0.05
+    var mexendo: bool = (no_timao and (Teclas.segurando("acelerar") or Teclas.segurando("re") or Teclas.segurando("esquerda") or Teclas.segurando("direita"))) \
+            or Input.get_action_strength("barco_acelerar") > 0.05 or Input.get_action_strength("barco_re") > 0.05 \
+            or absf(manete) > 0.01
     var p := Vector2(global_position.x, global_position.z)
     var no_porto: bool = oceano != null and oceano.has_method("abrigo_porto") and oceano.abrigo_porto(p) < 0.6
     if mexendo or not no_porto or absf(velocidade) > 0.6:
@@ -873,6 +900,7 @@ func zerar() -> void:
     combustivel = tanque
     _avisou_baixo = false
     ativo = false
+    manete = 0.0
     velocidade = 0.0
     distancia_percorrida = 0.0
     leme = 0.0

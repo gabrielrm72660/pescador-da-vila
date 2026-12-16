@@ -559,9 +559,13 @@ func _unhandled_input(event: InputEvent) -> void:
                 if not interface.fechar_painel():      # ESC fecha primeiro o painel aberto
                     alternar_pausa()
             KEY_T:
-                if ModoDev.ligado():                     # v0.9.16: teclas de teste só no modo de teste
+                if ModoDev.ligado() and Input.is_key_pressed(KEY_SHIFT):   # v0.9.16 (teste): Shift+T avança 3 h
                     clima.avancar(3.0)
                     interface.aviso(Idioma.t("O tempo avança: %s (%s).") % [clima.texto_hora(), Idioma.t(clima.nome_do_momento())])
+                elif camera_barco != null and not em_pausa:  # TESTE (16/12): soltar / pegar o timão (andar no barco)
+                    var msg_timao: String = camera_barco.alternar_timao()
+                    if msg_timao != "":
+                        interface.aviso(Idioma.t(msg_timao))
             KEY_M:
                 interface.aviso(Idioma.t("Carta náutica aberta. [M] fecha.") if interface.alternar_mapa() else Idioma.t("Carta náutica fechada."))
             KEY_F4:
@@ -746,6 +750,7 @@ func alternar_ancora() -> void:
 ## O barco nasce ao lado da ponta do cais da Vila do Porto, de proa para o mar (viagem nova e reinicio).
 func posicionar_no_cais() -> void:
     barco.recolher_ancora()
+    barco.manete = 0.0
     var partida: Dictionary = ilha.posicao_de_partida()
     barco.global_position = partida["pos"]
     barco.rotation = Vector3(0.0, float(partida["giro"]), 0.0)
@@ -1067,6 +1072,7 @@ func atracar() -> void:
     atracado = true
     barco.recolher_ancora()
     barco.ativo = false
+    barco.manete = 0.0                       # TESTE (16/12): atracou, a manete volta ao neutro
     barco.velocidade = 0.0
     pesca.ativo = false
     pesca.estado = pesca.Estado.PRONTO
@@ -1556,6 +1562,8 @@ func atualizar_interface() -> void:
         interface.hud.destino_mundo = Vector2.INF
         interface.aviso(Idioma.t("Você chegou ao destino marcado na carta."))
         som.tocar("aviso", -8.0)
+    if camera_barco != null and camera_barco.andando and interface.hud.dica == "":     # TESTE (16/12)
+        interface.hud.dica = Idioma.t("[T] pega o timão") if camera_barco._andar.perto_do_timao() else Idioma.t("Andando pelo barco · o barco segue na manete")
     if interface.hud.dica == "" and interface.mapa.tem_marcador:
         var destino_distancia: float = interface.mapa.distancia_ate_destino()
         interface.hud.dica = Idioma.t("Destino marcado: %.0f m  [M]") % destino_distancia
@@ -1565,6 +1573,8 @@ func atualizar_interface() -> void:
     interface.hud.missao_feita = missoes.terminou()
     interface.hud.combustivel = barco.combustivel / barco.tanque
     interface.hud.litros = barco.combustivel
-    interface.hud.na_cabine = camera_barco != null and camera_barco.cabine and not camera_barco._forcar_fora()
+    interface.hud.manete = barco.manete
+    interface.hud.na_cabine = camera_barco != null and camera_barco.cabine and not camera_barco._forcar_fora() \
+            and not (camera_barco.andando and not camera_barco._andar.dentro_cabine())   # TESTE (16/12): no convés volta o HUD
     interface.atualizar(barco.nos(), barco.rumo(), barco.distancia_percorrida, pesca.num_peixes, porao.peso_total(), pesca.status(), objetivo_cumprido,
             clampf(absf(barco.velocidade) / barco.velocidade_maxima, 0.0, 1.0), pesca.estado != pesca.Estado.PRONTO)

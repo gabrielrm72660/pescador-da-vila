@@ -82,6 +82,13 @@ var _mat_mostrador: Array = []
 var _textura_painel: Texture2D = null   # TESTE (15/12): o anel novo usa o latão pintado da textura do painel
 var _mat_painel: BaseMaterial3D = null
 var _tela_sonda: ShaderMaterial        # TESTE (15/12): o radar do painel virou ecobatímetro (profundidade)
+## TESTE (16/12): a manete do motor, na faixa plana da frente do tampo, à direita (unidades do modelo do painel:
+## medido na malha, a faixa entre o aro da frente e as caixinhas fica a 0,327-0,337 de altura).
+const MANETE_BASE := Vector3(0.375, 0.331, 0.07)
+const MANETE_FRENTE := 40.0             # graus para a frente (proa) com toda força
+const MANETE_RE := 30.0                 # graus para trás com a ré toda
+var _manete_eixo: Node3D
+var _manete_ang := 0.0
 var _sonda_img: Image
 var _sonda_tex: ImageTexture
 var _sonda_rotulo: Label3D
@@ -404,6 +411,7 @@ func _painel() -> void:
 			else:
 				_ponteiro_diesel = pt
 	_sonda_painel()
+	_manete_painel()
 	# o timão (provisório de peças simples; o do Tripo entra no lugar)
 	_timao = Node3D.new()
 	_timao.name = "Timao"
@@ -962,6 +970,89 @@ func _luzes() -> void:
 
 ## nos, fração de diesel, rumo (rad), leme (-1..1), noite (0..1), lanterna acesa, chuva (0..1)
 var _painel_f: float = 0.0             # TESTE (15/12): a luz do painel [Y], suavizada
+## TESTE (16/12): a manete do painel: base de ferro com a fenda, setor com a marca verde (frente) e vermelha (ré),
+## haste cromada e o punho vermelho. Pivota no eixo X da base: para a proa (-Z) é mais força.
+func _manete_painel() -> void:
+	var s: float = PAINEL_ESCALA
+	var raiz := Node3D.new()
+	raiz.name = "Manete"
+	raiz.position = PAINEL_POS + MANETE_BASE * s
+	add_child(raiz)
+	var ferro := StandardMaterial3D.new()
+	ferro.albedo_color = Color(0.13, 0.13, 0.14)
+	ferro.metallic = 0.6
+	ferro.roughness = 0.55
+	var preto := StandardMaterial3D.new()
+	preto.albedo_color = Color(0.02, 0.02, 0.02)
+	preto.roughness = 0.9
+	var cromo := StandardMaterial3D.new()
+	cromo.albedo_color = Color(0.72, 0.72, 0.74)
+	cromo.metallic = 0.85
+	cromo.roughness = 0.3
+	var punho := StandardMaterial3D.new()
+	punho.albedo_color = Color(0.70, 0.11, 0.07)
+	punho.roughness = 0.45
+	var caixa := func(tam: Vector3, pos: Vector3, mat: Material, pai: Node3D) -> MeshInstance3D:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = tam * s
+		mi.mesh = bm
+		mi.position = pos * s
+		mi.material_override = mat
+		pai.add_child(mi)
+		return mi
+	caixa.call(Vector3(0.050, 0.016, 0.060), Vector3(0.0, 0.008, 0.0), ferro, raiz)          # a base
+	caixa.call(Vector3(0.007, 0.0015, 0.048), Vector3(0.0, 0.0165, 0.0), preto, raiz)       # a fenda
+	var verde := StandardMaterial3D.new()
+	verde.albedo_color = Color(0.20, 0.62, 0.28)
+	var vermelho := StandardMaterial3D.new()
+	vermelho.albedo_color = Color(0.78, 0.16, 0.10)
+	caixa.call(Vector3(0.012, 0.0012, 0.020), Vector3(0.016, 0.0166, -0.013), verde, raiz)  # frente: força
+	caixa.call(Vector3(0.012, 0.0012, 0.012), Vector3(0.016, 0.0166, 0.017), vermelho, raiz) # trás: ré
+	caixa.call(Vector3(0.012, 0.0012, 0.002), Vector3(0.016, 0.0167, 0.0035), preto, raiz)   # o neutro
+	# setor (as duas chapas dos lados, meia-lua) e o eixo que gira
+	for lado in [-1.0, 1.0]:
+		var ch := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.026 * s
+		cm.bottom_radius = 0.026 * s
+		cm.height = 0.003 * s
+		ch.mesh = cm
+		ch.rotation.z = PI * 0.5
+		ch.position = Vector3(lado * 0.0055, 0.016, 0.0) * s
+		ch.material_override = ferro
+		raiz.add_child(ch)
+	_manete_eixo = Node3D.new()
+	_manete_eixo.position = Vector3(0.0, 0.016, 0.0) * s
+	raiz.add_child(_manete_eixo)
+	var haste := MeshInstance3D.new()
+	var hm := CylinderMesh.new()
+	hm.top_radius = 0.0035 * s
+	hm.bottom_radius = 0.0045 * s
+	hm.height = 0.080 * s
+	haste.mesh = hm
+	haste.position = Vector3(0.0, 0.040, 0.0) * s
+	haste.material_override = cromo
+	_manete_eixo.add_child(haste)
+	var bola := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.0115 * s
+	sm.height = 0.021 * s
+	bola.mesh = sm
+	bola.position = Vector3(0.0, 0.086, 0.0) * s
+	bola.material_override = punho
+	_manete_eixo.add_child(bola)
+	for mi in raiz.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## A manete do painel segue a do barco (-1 ré toda .. 1 toda força), com um pouco de inércia na mão.
+func manete(valor: float, delta: float) -> void:
+	if _manete_eixo == null:
+		return
+	var alvo: float = -deg_to_rad(MANETE_FRENTE) * valor if valor >= 0.0 else -deg_to_rad(MANETE_RE) * valor
+	_manete_ang = lerpf(_manete_ang, alvo, 1.0 - exp(-14.0 * delta))
+	_manete_eixo.rotation.x = _manete_ang
+
 func atualizar(delta: float, nos: float, diesel: float, rumo: float, leme: float, noite: float, lanterna: bool, chuva: float = 0.0, luz_painel: bool = true) -> void:
 	for m in _mat_vidros:
 		m.set_shader_parameter("chuva", chuva)

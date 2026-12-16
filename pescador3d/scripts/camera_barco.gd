@@ -24,6 +24,14 @@ var _arrastando: bool = false
 # TESTE: pilotar de dentro da cabine (scripts/cabine.gd). C alterna: longe -> perto -> cabine -> longe.
 # TESTE (14/12): o jogo começa na cabine (primeira pessoa); resetar() volta para ela.
 const Cabine = preload("res://scripts/cabine.gd")
+const AndarBarco = preload("res://scripts/andar_barco.gd")
+## TESTE (16/12): andar dentro do barco. [T] solta o timão (e pega de volta, perto dele). Andando, W/S/A/D movem o
+## pescador e o barco segue na manete, em linha reta. A porta da cabine passa com um piscar escuro.
+var andando := false
+var _andar = null
+var _porta_t := -1.0                   # passando pela porta: 0 a PORTA_TEMPO (−1 = não)
+const PORTA_TEMPO := 0.5
+var _fade: ColorRect = null
 var cabine: bool = true
 var cab_giro: float = 0.0             # olhar para os lados (rad, ±100°)
 var cab_incl: float = -0.17           # olhar para cima e para baixo (um pouco para baixo: painel e proa no quadro)
@@ -117,15 +125,19 @@ func _processar_cabine(delta: float) -> void:
     if _cabine_no == null:
         _preparar_cabine()
     _cabine_no.visible = true
-    _esconder_casca(true)
+    _esconder_casca(not andando or _andar.dentro_cabine())      # no convés o casco aparece inteiro
     if Teclas.segurando("camera_esq"):
-        cab_giro = clampf(cab_giro + GIRO_TECLA * delta, -CAB_GIRO_MAX, CAB_GIRO_MAX)
+        cab_giro = _limitar_giro(cab_giro + GIRO_TECLA * delta)
     if Teclas.segurando("camera_dir"):
-        cab_giro = clampf(cab_giro - GIRO_TECLA * delta, -CAB_GIRO_MAX, CAB_GIRO_MAX)
+        cab_giro = _limitar_giro(cab_giro - GIRO_TECLA * delta)
+    var olho_local: Vector3 = Cabine.OLHO + Cabine.DESLOCAMENTO
+    if andando:
+        _andar_passo(delta)
+        olho_local = _andar.olho_local()
     var bal: Transform3D = alvo.balanceio.global_transform
     var so_rumo := Basis(Vector3.UP, alvo.global_rotation.y)
     var corpo: Basis = so_rumo.slerp(bal.basis.orthonormalized(), CAB_BALANCO)
-    global_transform = Transform3D(corpo * Basis(Vector3.UP, cab_giro) * Basis(Vector3.RIGHT, cab_incl), bal * (Cabine.OLHO + Cabine.DESLOCAMENTO))
+    global_transform = Transform3D(corpo * Basis(Vector3.UP, cab_giro) * Basis(Vector3.RIGHT, cab_incl), bal * olho_local)
     near = 0.03
     var j = get_parent()
     var noite: float = j.clima.noite() if j != null and j.clima != null else 0.0
@@ -133,6 +145,7 @@ func _processar_cabine(delta: float) -> void:
             clampf(-alvo._giro_atual / 0.6, -1.0, 1.0), noite, (bool(j.luz_interna) and (j.assombro == null or j.assombro.lanterna_acesa())) if j != null else false,
             j.clima.chuva_intensidade() if j != null and j.clima != null and j.clima.has_method("chuva_intensidade") else 0.0,
             bool(j.luz_painel) if j != null else true)
+    _cabine_no.manete(float(alvo.get("manete")) if alvo.get("manete") != null else 0.0, delta)   # TESTE (16/12)
     if j != null and j.has_method("profundidade_em"):        # TESTE (15/12): a sonda do painel
         var peixe := 0.0
         if j.cardumes != null and not j.cardumes.ao_alcance(alvo.global_position).is_empty():
@@ -178,6 +191,8 @@ func _process(delta: float) -> void:
         _processar_cabine(delta)
         _estava_dentro = true
         return
+    if andando:
+        parar_de_andar()
     if _estava_dentro:
         _estava_dentro = false
         near = _near_fora
@@ -235,7 +250,7 @@ func girar(d_giro: float, d_elevacao: float) -> void:
     d_giro *= lento
     d_elevacao *= lento
     if cabine and not _forcar_fora():
-        cab_giro = clampf(cab_giro + d_giro * 0.8, -CAB_GIRO_MAX, CAB_GIRO_MAX)
+        cab_giro = _limitar_giro(cab_giro + d_giro * 0.8)
         cab_incl = clampf(cab_incl - d_elevacao * 0.9, -0.65, 0.45)
         return
     giro = wrapf(giro + d_giro, -PI, PI)
@@ -247,7 +262,83 @@ func recentrar() -> void:
     giro = 0.0
     elevacao = 1.0
 
+## Pilotando, o olhar vai até ±150°; andando, gira inteiro.
+func _limitar_giro(g: float) -> float:
+    return wrapf(g, -PI, PI) if andando else clampf(g, -CAB_GIRO_MAX, CAB_GIRO_MAX)
+
+## [T]: no timão, levanta e anda; andando e perto do timão, volta a pilotar. Devolve um aviso para a tela ("" = nada).
+func alternar_timao() -> String:
+    if not cabine or _forcar_fora():
+        return ""
+    if andando:
+        if _andar.perto_do_timao():
+            parar_de_andar()
+            return "Você pegou o timão."
+        return "O timão fica na frente da cabine: chegue perto e aperte [T]."
+    if _andar == null:
+        _andar = AndarBarco.new()
+    _andar.levantar()
+    andando = true
+    _porta_t = -1.0
+    alvo.no_timao = false
+    return "Você largou o timão: o barco segue na manete, em linha reta. [T] perto do timão volta a pilotar."
+
+func parar_de_andar() -> void:
+    andando = false
+    _porta_t = -1.0
+    if _fade != null:
+        _fade.color.a = 0.0
+    if alvo != null:
+        alvo.no_timao = true
+    cab_giro = clampf(wrapf(cab_giro, -PI, PI), -CAB_GIRO_MAX, CAB_GIRO_MAX)
+
+## Um passo do pescador: W/S/A/D (ou o analógico esquerdo) e a porta com o piscar escuro.
+func _andar_passo(delta: float) -> void:
+    if _porta_t >= 0.0:
+        var antes: float = _porta_t
+        _porta_t += delta
+        if antes < PORTA_TEMPO * 0.5 and _porta_t >= PORTA_TEMPO * 0.5:
+            _andar.atravessar_porta()
+        var a: float = 1.0 - absf(_porta_t / (PORTA_TEMPO * 0.5) - 1.0)
+        _escurecer(clampf(a, 0.0, 1.0))
+        if _porta_t >= PORTA_TEMPO:
+            _porta_t = -1.0
+            _escurecer(0.0)
+        _andar.mover(Vector2.ZERO, cab_giro, delta)
+        return
+    var e := Vector2.ZERO
+    if Teclas.segurando("direita"):
+        e.x += 1.0
+    if Teclas.segurando("esquerda"):
+        e.x -= 1.0
+    if Teclas.segurando("acelerar"):
+        e.y += 1.0
+    if Teclas.segurando("re"):
+        e.y -= 1.0
+    var jx: float = Input.get_joy_axis(0, JOY_AXIS_LEFT_X)
+    var jy: float = -Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)
+    if absf(jx) > 0.2:
+        e.x += jx
+    if absf(jy) > 0.2:
+        e.y += jy
+    if _andar.mover(e, cab_giro, delta):
+        _porta_t = 0.0
+
+func _escurecer(a: float) -> void:
+    if _fade == null:
+        var camada := CanvasLayer.new()
+        camada.layer = 90
+        add_child(camada)
+        _fade = ColorRect.new()
+        _fade.color = Color(0.0, 0.0, 0.0, 0.0)
+        _fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        _fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+        camada.add_child(_fade)
+    _fade.color.a = a
+
 func alternar() -> void:
+    if andando:
+        parar_de_andar()
     if cabine:
         cabine = false
         aproximada = false
@@ -259,6 +350,8 @@ func alternar() -> void:
         aproximada = true
 
 func resetar() -> void:
+    if andando:
+        parar_de_andar()
     cabine = true
     cab_giro = 0.0
     cab_incl = -0.17

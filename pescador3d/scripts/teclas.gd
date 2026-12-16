@@ -27,6 +27,7 @@ const ACOES := [
 	["luz_painel", "Luz do painel", KEY_Y, "Barco"],
 	["buzina", "Buzina", KEY_H, "Barco"],
 	["ancora", "Âncora (lançar / recolher)", KEY_O, "Barco"],
+	["timao", "Soltar / pegar o timão (andar no barco)", KEY_T, "Barco"],
 	["camera", "Câmera longe / perto / cabine", KEY_C, "Câmera"],
 	["camera_esq", "Girar câmera à esquerda", KEY_Z, "Câmera"],
 	["camera_dir", "Girar câmera à direita", KEY_X, "Câmera"],
