@@ -919,24 +919,20 @@ func caixas_cais(pos: Vector3, raio: float) -> Array:
             lista.append_array(i.caixas_cais())
     return lista
 
-## Altura do chão (m) neste ponto, olhando todas as ilhas. Negativa = fundo do mar.
-## TESTE (15/12): o que a sonda da cabine mostra (m). Perto das ilhas é o fundo de verdade; em mar aberto o terreno é
-## plano a -30 m, então a sonda acrescenta um relevo suave (30 a 52 m) só para a leitura (nada mais usa isso).
-var _ruido_fundo: FastNoiseLite = null
+## O que a sonda da cabine mostra (m). v0.9.21: o mar aberto agora tem fundo de verdade (Ilha.fundo_aberto, 30 a 52 m)
+## e as plataformas descem em talude até ele, então a sonda lê o mesmo fundo que todo o resto.
 func profundidade_em(pos: Vector3) -> float:
-    var h: float = altura_terra(pos)
-    var p: float = maxf(0.0, -h)
-    if h <= -29.5:
-        if _ruido_fundo == null:
-            _ruido_fundo = FastNoiseLite.new()
-            _ruido_fundo.seed = 1412
-            _ruido_fundo.frequency = 0.0025
-        p = 30.0 + 22.0 * clampf(_ruido_fundo.get_noise_2d(pos.x, pos.z) * 0.5 + 0.5, 0.0, 1.0)
-    return p
+    return maxf(0.0, -altura_terra(pos))
 
+## Altura do chão (m) neste ponto, olhando todas as ilhas. Negativa = fundo do mar.
 func altura_terra(pos: Vector3) -> float:
-    var h := -99.0
+    var h: float = -Ilha.fundo_aberto(pos.x, pos.z)     # v0.9.21: o mar aberto; só as ilhas ao alcance entram
     for i in ilhas:
+        var dx: float = pos.x - i.centro.x
+        var dz: float = pos.z - i.centro.z
+        var alcance: float = i.lado * 0.5 + i.largura_talude()
+        if dx * dx + dz * dz >= alcance * alcance:
+            continue
         h = maxf(h, i.altura_em(pos))
     if recifes != null:
         h = maxf(h, recifes.altura_em(pos))

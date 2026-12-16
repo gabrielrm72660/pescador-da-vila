@@ -1,0 +1,31 @@
+BRUMA v0.9.21 — NOVIDADES (16/12/2026)
+Rampa do fundo do mar: a plataforma rasa das ilhas não termina mais num degrau. Base: v0.9.20.
+
+COMO ERA
+Cada ilha tinha a plataforma rasa (-9 m; -11,5 m na Vila do Porto) até a borda do quadrado do terreno (150 m do centro
+nas ilhas grandes, 55 a 62 m nas ilhotas). Ali o fundo caía de uma vez para -30 m. O mar aberto era -30 m plano e só a
+sonda inventava um relevo de 30 a 52 m. Na Vila do Porto a parede ficava a ~20 m da praia: de 4 m para 40 m.
+Recifes e bancos tinham saia até -15 m e depois o mesmo degrau.
+
+O QUE ENTROU
+1. Ilha.fundo_aberto(x, z): o relevo de 30 a 52 m vira o fundo de verdade do mar aberto, para tudo (sonda, peixes,
+   baleias, âncora, mapa).
+2. ilha._altura_local: dentro da borda nada muda (costa, casas, cais, plataforma). Fora dela a plataforma da própria
+   ilha continua como foi desenhada (nunca acima de -1,5 m) e desce em talude até o mar aberto:
+   0,45 x lado, entre 60 e 135 m. Os rochedos da ilha não entram nessa continuação.
+3. recifes.altura_em: talude de 70 m em volta de cada recife e banco, dos 15 m da saia até o mar aberto.
+4. jogo.profundidade_em = o mesmo fundo que todo o resto lê (a sonda não inventa mais nada).
+5. jogo.altura_terra começa no mar aberto e só consulta as ilhas ao alcance: 8,7 µs por chamada (eram 7,1).
+6. Sondas novas: rampa_previa.gd (fotos da água) e rampa_sonda.gd (leva o barco pela rota Vila → São Pedro e
+   fotografa a tela da sonda). topo_amostras.gd consulta as ilhas até o fim do talude.
+
+MEDIDO (área da carta náutica)
+- Terra, bloqueio do barco, ondas, âncora, peixes (> 7 m), baleias, golfinhos e cor da água: sem mudança.
+- Raso < 5 m (barco desacelera): 4,13 → 4,18 ha (faixa estreita junto à Vila do Porto).
+- Fundo entre 9 e 30 m: 7,6 → 43,1 ha. Profundidade média: 39,3 → 37,5 m.
+- A sonda do painel desce e sobe em rampa, sem a parede.
+- Regressão sonda2: pescou, vendeu, comprou e salvou; 0 SCRIPT ERROR.
+
+ACHADO
+3 dos 4 rochedos da Vila do Porto (jogo.gd) ficam além da borda de 150 m e nunca apareceram no jogo. Ficaram como
+estão; trazê-los de volta é uma decisão à parte.

@@ -1,6 +1,7 @@
 extends Node3D
 ## Dois bancos rochosos pouco profundos, em alto-mar, com aproximação navegável.
 ## Sem novas ilhas: não consome os dois canais de costa do shader atual.
+const Ilha = preload("res://scripts/ilha.gd")
 
 const LOCAIS := [
     {"nome": "Recife do Leste", "centro": Vector2(425.0, -530.0), "raio": 22.0, "zona": "recife"},
@@ -58,6 +59,19 @@ func _criar_rochedos() -> void:
         inst.material_override = pedra
         grupo.add_child(inst)
 
+const TALUDE_RECIFE := 70.0                   # v0.9.21: largura (m) do talude em volta dos recifes e bancos
+var _bordas := PackedFloat32Array()            # _borda_recife de cada LOCAL (refeito se o Quebra-Quilha ou o Leste montarem)
+var _bordas_chave := -1
+
+## Até onde vai a saia de 15 m de cada recife (m do centro): o oval do Quebra-Quilha, o mapa do Leste ou 1,8 raio.
+func _borda_recife(local: Dictionary) -> float:
+    var nome := String(local.nome)
+    if nome == QUEBRA_QUILHA and _qq_montado:
+        return 40.0
+    if nome == LESTE and _leste_montado:
+        return LESTE_MAPA_LADO * 0.5
+    return float(local.raio) * 1.8
+
 func altura_em(pos: Vector3) -> float:
     var h: float = -99.0
     if _qq_montado:
@@ -77,6 +91,23 @@ func altura_em(pos: Vector3) -> float:
         var topo: float = float(local.get("topo", 0.9 if String(local.zona) == "recife" else -4.1))
         var t: float = clampf(d / maxf(raio, 1.0), 0.0, 1.8)
         h = maxf(h, lerpf(topo, -15.0, smoothstep(0.12, 1.30, t)))
+    # v0.9.21 (rampa do fundo): em volta de cada recife e banco o fundo desce em talude dos 15 m da saia até o mar
+    # aberto (Ilha.fundo_aberto), em vez de cair de uma vez na borda.
+    var chave: int = int(_qq_montado) + 2 * int(_leste_montado)
+    if _bordas_chave != chave:
+        _bordas_chave = chave
+        _bordas.clear()
+        for local in LOCAIS:
+            _bordas.append(_borda_recife(local))
+    var p2 := Vector2(pos.x, pos.z)
+    for li in LOCAIS.size():
+        var c2: Vector2 = LOCAIS[li].centro
+        var borda: float = _bordas[li]
+        var d2: float = p2.distance_to(c2)
+        if d2 > borda + TALUDE_RECIFE or d2 < borda * 0.7:
+            continue
+        var aberto: float = -Ilha.fundo_aberto(pos.x, pos.z)
+        h = maxf(h, lerpf(-15.0, aberto, smoothstep(borda * 0.7, borda + TALUDE_RECIFE, d2)))
     for o in obstaculos:                         # TESTE (15/12): rochedo, naufrágio e farolete da Agulha
         var dx: float = pos.x - float(o[0].x)
         var dz: float = pos.z - float(o[0].y)

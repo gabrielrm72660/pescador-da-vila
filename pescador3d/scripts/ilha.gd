@@ -181,12 +181,45 @@ func reconstruir(categoria: String) -> void:
     if no_grupo != null:
         Mesclador.mesclar(no_grupo)
 
+## v0.9.21 (rampa do fundo): a plataforma rasa não acaba mais num degrau de ~30 m na borda do quadrado da ilha.
+## Fora dela o fundo desce em talude (smoothstep) até o mar aberto, que agora é o mesmo para tudo: fundo_aberto(),
+## 30 a 52 m (o relevo que antes só a sonda inventava). Dentro da borda nada muda (costa, casas, cais, plataforma).
+const TALUDE_MIN := 60.0                       # largura (m) do talude nas ilhotas; nas ilhas grandes chega a 135 m
+const TALUDE_MAX := 135.0
+const TALUDE_TETO := -1.5                       # fora da borda nunca há terra (o terreno da ilha acaba no quadrado)
+static var _ruido_aberto: FastNoiseLite = null
+
+## Fundo do mar aberto (m, positivo): 30 a 52 m, relevo suave e igual para o mundo todo.
+static func fundo_aberto(x: float, z: float) -> float:
+    if _ruido_aberto == null:
+        _ruido_aberto = FastNoiseLite.new()
+        _ruido_aberto.seed = 1412
+        _ruido_aberto.frequency = 0.0025
+    return 30.0 + 22.0 * clampf(_ruido_aberto.get_noise_2d(x, z) * 0.5 + 0.5, 0.0, 1.0)
+
+func largura_talude() -> float:
+    return clampf(lado * 0.45, TALUDE_MIN, TALUDE_MAX)
+
 func _altura_local(x: float, z: float) -> float:
+    var d := Vector2(x, z).length()
+    var borda: float = lado * 0.5
+    if d <= borda:
+        return _altura_base(x, z)
+    var aberto: float = -fundo_aberto(x + centro.x, z + centro.z)
+    var w: float = largura_talude()
+    if d >= borda + w:
+        return aberto
+    # fora da borda a plataforma da própria ilha continua como era desenhada (sem o corte), só que nunca acima d'água,
+    # e vai se misturando ao mar aberto
+    var h_ilha: float = minf(_altura_base(x, z, false), TALUDE_TETO)
+    return lerpf(h_ilha, aberto, smoothstep(borda, borda + w, d))
+
+func _altura_base(x: float, z: float, cortar: bool = true) -> float:
     if com_vila:
-        return _altura_principal(x, z)
+        return _altura_principal(x, z, cortar)
     var plano := Vector2(x, z)
     var d := plano.length()
-    if d > self.lado * 0.5:
+    if cortar and d > self.lado * 0.5:
         return -30.0
     var ang := atan2(z, x)
     var acesso := Vector2(-centro.x, -centro.z).normalized()
@@ -251,7 +284,7 @@ func _altura_local(x: float, z: float) -> float:
         h = minf(h, lerpf(h, -9.0, smoothstep(1.0, 1.6, r)))
     var dir_p: Vector2 = plano.normalized() if d > 0.01 else Vector2.ZERO
     h = _barranco(h, x, z, r, raio * contorno, 1.0 - smoothstep(0.25, 0.70, dir_p.dot(acesso)))
-    for rc in rochedos:                                              # os rochedos saem do mar, fora da praia
+    for rc in (rochedos if cortar else []):                           # os rochedos saem do mar, fora da praia (fora da borda: não; ver _altura_local)
         var dr := Vector2((x - float(rc[0])) * 1.35, z - float(rc[1])).length()
         dr *= 1.0 + 0.35 * _ruido.get_noise_2d(x * 5.0 + 11.0, z * 5.0)
         var corpo := exp(-pow(dr / float(rc[3]), 2.2))
@@ -275,10 +308,10 @@ func _altura_local(x: float, z: float) -> float:
 
 ## Geografia própria da ilha principal. Morros largos + enseada protegida + plataforma portuária.
 ## Esta altura também é usada pelo mar, pelo bloqueio do barco, pelas casas e pela carta náutica.
-func _altura_principal(x: float, z: float) -> float:
+func _altura_principal(x: float, z: float, cortar: bool = true) -> float:
     var p := Vector2(x, z)
     var d := p.length()
-    if d > self.lado * 0.5:
+    if cortar and d > self.lado * 0.5:
         return -30.0
     var frente := Vector2(-centro.x, -centro.z).normalized()
     var transversal := Vector2(-frente.y, frente.x)
@@ -347,7 +380,7 @@ func _altura_principal(x: float, z: float) -> float:
         h = minf(h, lerpf(h, -11.5, smoothstep(1.0, 1.58, r)))
     h = _barranco(h, x, z, r, costa, 1.0 - smoothstep(0.10, 0.50, forca_frente))     # a face da baía (vila e cais) fica de praia
 
-    for rc in rochedos:
+    for rc in (rochedos if cortar else []):
         var dr := Vector2((x - float(rc[0])) * 1.30, z - float(rc[1])).length()
         dr *= 1.0 + 0.19 * _ruido.get_noise_2d(x * 5.0, z * 5.0)
         var corpo := exp(-pow(dr / float(rc[3]), 2.2))

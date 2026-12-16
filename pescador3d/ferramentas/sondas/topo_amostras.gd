@@ -18,6 +18,11 @@ func _elev(p: Vector2, ilhas: Array) -> float:
 	if h <= -29.5:
 		h = -jogo.profundidade_em(pos)
 	return h
+## Até onde o fundo de uma ilha conta (m do centro): v0.9.21, a borda do quadrado mais o talude até o mar aberto.
+func _alcance(i: Node) -> float:
+	if i.has_method("largura_talude"):
+		return float(i.lado) * 0.5 + float(i.largura_talude()) + 10.0
+	return float(i.raio) * 2.2 + 40.0
 func _grava(nome: String, a: PackedFloat32Array) -> void:
 	var f := FileAccess.open("/tmp/topo_hd/%s.f32" % nome, FileAccess.WRITE)
 	f.store_buffer(a.to_byte_array())
@@ -40,7 +45,7 @@ func _process(_d: float) -> bool:
 			var p := ORIGEM + Vector2(ix, iz) * passo
 			var perto: Array = []
 			for i in jogo.ilhas:
-				if p.distance_to(Vector2(i.centro.x, i.centro.z)) < float(i.raio) * 2.2 + 40.0:
+				if p.distance_to(Vector2(i.centro.x, i.centro.z)) < _alcance(i):
 					perto.append(i)
 			if perto.is_empty():
 				perto = [jogo.ilhas[0]]
@@ -63,7 +68,7 @@ func _process(_d: float) -> bool:
 		var n: int = int(r * 2.0 / pr) + 1
 		var perto2: Array = []
 		for i in jogo.ilhas:
-			if c.distance_to(Vector2(i.centro.x, i.centro.z)) < r + float(i.raio) * 2.2 + 40.0:
+			if c.distance_to(Vector2(i.centro.x, i.centro.z)) < r + _alcance(i):
 				perto2.append(i)
 		if perto2.is_empty():
 			perto2 = [jogo.ilhas[0]]
