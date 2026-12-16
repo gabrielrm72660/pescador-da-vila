@@ -42,7 +42,21 @@ func _foto(nome: String) -> void:
 	if fotos:
 		root.get_viewport().get_texture().get_image().save_png("/tmp/andar/%s.png" % nome)
 
-## Cada passo: [função que faz algo, quadros a esperar depois]
+## Segura uma tecla de andar com o olhar num rumo até "cond" valer (ou estourar o tempo).
+var _seg_t := 0
+func _andar_ate(giro: float, cond: Callable, max_q: int) -> int:
+	cb.cab_giro = giro
+	if _seg_t == 1:                      # o olhar vira um quadro antes de apertar o W
+		_tecla(KEY_W, true)
+	_seg_t += 1
+	if cond.call() or _seg_t >= max_q:
+		_tecla(KEY_W, false)
+		var ok: bool = cond.call()
+		_seg_t = 0
+		return 1 if ok else -2
+	return 0
+
+## Cada passo: devolve quadros a esperar (0 = repetir o passo no próximo quadro, -1 = fim, -2 = falhou o trecho).
 func _roteiro(n: int) -> int:
 	var a = cb._andar
 	match n:
@@ -54,59 +68,48 @@ func _roteiro(n: int) -> int:
 			_tecla(KEY_T, false)
 			return 20
 		2:
-			_ok("T: largou o timão", cb.andando and not jogo.barco.no_timao)
+			_ok("T: largou o timão, de pé num ponto livre, olho na janela (1,26-1,78)", cb.andando and not jogo.barco.no_timao and a.livre(a.pos) and a.olho > 1.40 and a.olho < 1.75)
 			_foto("1_levantou")
-			cb.cab_giro = 0.0
-			_tecla(KEY_W, true)                # anda para a proa até o painel
-			return 30
-		3:
-			_tecla(KEY_W, false)
-			_ok("W para a frente: para no painel (z > -1,25) e a manete não mexe", a.pos.y > -1.25 and absf(jogo.barco.manete - 0.5) < 0.01)
-			_foto("2_no_painel")
-			a.pos = Vector2(-0.36, 0.05)       # perto da porta, olhando para a popa
-			cb.cab_giro = PI
-			_tecla(KEY_W, true)
-			return 25
-		4:
-			_tecla(KEY_W, false)
-			_ok("passou pela porta: está no convés", not a.dentro_cabine() and a.pos.y > 0.29)
-			return 10
+			return 1
+		3:   # vira para bombordo e anda até o corredor da porta
+			return _checar_trecho("anda até x <= -0,36 (bombordo)", _andar_ate(PI * 0.5, func(): return a.pos.x <= -0.34, 80))
+		4:   # vira para a popa e anda até passar a porta
+			return _checar_trecho("anda para a popa e passa a porta", _andar_ate(PI, func(): return not a.dentro_cabine() and a.pos.y > 0.45, 120))
 		5:
-			_foto("3_saiu_porta")
-			a.pos = Vector2(0.6, 0.7)
-			cb.cab_giro = PI
-			_tecla(KEY_W, true)                # pelo lado de boreste até o meio do convés
-			return 14
-		6:
-			_tecla(KEY_W, false)
-			_ok("andou pelo convés (z > 1,9), olho no alto", a.pos.y > 1.9 and a.olho > 1.9)
-			_foto("4_conves_popa")
-			cb.cab_giro = 0.0
-			return 10
-		7:
-			_foto("5_conves_olhando_cabine")
-			_tecla(KEY_T, true)
+			_foto("2_saiu_porta")
+			_ok("no convés, olho na altura certa (~1,52)", absf(a.olho - 1.52) < 0.08)
 			return 1
+		6:   # encosta na borda de bombordo (a rede e o rolo de corda ficam no meio)
+			return _checar_trecho("vai para a borda de bombordo", _andar_ate(PI * 0.5, func(): return a.pos.x <= -0.66, 60))
+		7:   # desce pela borda até o meio do convés
+			return _checar_trecho("anda até o meio do convés (z > 2,0)", _andar_ate(PI, func(): return a.pos.y > 2.0, 120))
 		8:
-			_tecla(KEY_T, false)
-			_ok("T longe do timão: continua andando", cb.andando)
-			a.pos = Vector2(0.05, -0.80)
-			return 3
-		9:
+			_foto("3_conves")
+			return 1
+		9:   # volta pela borda até a altura da porta
+			return _checar_trecho("volta pela borda", _andar_ate(0.0, func(): return a.pos.y < 0.62, 120))
+		10:  # para o meio da porta
+			return _checar_trecho("chega na frente da porta", _andar_ate(-PI * 0.5, func(): return a.pos.x >= -0.40, 60))
+		11:  # passa a porta e entra na cabine
+			return _checar_trecho("volta e entra na cabine", _andar_ate(0.0, func(): return a.dentro_cabine() and a.pos.y < -0.6, 200))
+		12:  # vira para boreste até perto do timão
+			return _checar_trecho("chega perto do timão", _andar_ate(-PI * 0.5, func(): return a.perto_do_timao(), 60))
+		13:
 			_tecla(KEY_T, true)
 			return 1
-		10:
+		14:
 			_tecla(KEY_T, false)
 			return 5
-		11:
-			_ok("T perto do timão: volta a pilotar", not cb.andando and jogo.barco.no_timao)
-			_tecla(KEY_A, true)
-			return 10
-		12:
-			_tecla(KEY_A, false)
-			_ok("A no timão volta a virar o leme", true)
+		15:
+			_ok("T perto do timão: volta a pilotar; manete intacta", not cb.andando and jogo.barco.no_timao and absf(jogo.barco.manete - 0.5) < 0.01)
 			return 2
 	return -1
+
+func _checar_trecho(rot: String, r: int) -> int:
+	if r == 0:
+		return 0
+	_ok(rot, r == 1)
+	return 3
 
 func _process(_d: float) -> bool:
 	q += 1
@@ -137,6 +140,8 @@ func _process(_d: float) -> bool:
 	if e < 0:
 		print("FIM erros=%d" % erros)
 		return true
+	if e == 0:
+		return false
 	passo += 1
 	espera = e
 	return false

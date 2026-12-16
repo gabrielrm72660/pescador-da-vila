@@ -17,10 +17,11 @@ const PORTA_Z := 0.29                       # a parede de trás da cabine (a por
 const PORTA_X := -0.36                      # o meio da porta
 const PISO_CABINE := 0.53
 const PISO_CONVES := 0.43
-const OLHO_CABINE := 1.84                   # o teto fica a 2,02: dentro da cabine se anda meio curvado
-const OLHO_PORTA := 1.74                    # a porta tem 1,24 m: abaixa a cabeça
-const OLHO_CONVES := 2.03
-const OLHO_RETRANCA := 1.68                 # agachado embaixo da retranca
+## v0.9.23 (pedido do Gabriel): de pé, o olho fica na altura das janelas da cabine (1,26 a 1,78 m), para olhar
+## para fora, e a pessoa passa na porta (alto a 1,88 m) sem abaixar. A mesma pessoa no convés, que é 10 cm mais baixo.
+const OLHO_CABINE := 1.62
+const OLHO_PORTA := 1.62
+const OLHO_CONVES := 1.52
 const VEL_CABINE := 0.8                     # m/s
 const VEL_CONVES := 1.3
 
@@ -59,10 +60,25 @@ func dentro_cabine() -> bool:
 func perto_do_timao() -> bool:
 	return pos.distance_to(TIMAO) < PERTO_TIMAO
 
-## Começa a andar a partir do timão: levanta do banco.
+## Começa a andar a partir do timão: levanta do banco e dá um passo para a frente dele (o banco fica atrás).
 func levantar() -> void:
-	pos = TIMAO + Vector2(0.0, 0.06)
+	pos = livre_mais_perto(TIMAO + Vector2(0.0, -0.09))
 	olho = OLHO_TIMAO
+
+## O ponto livre mais perto de "p" (procura em anéis de 5 cm até 1 m).
+func livre_mais_perto(p: Vector2) -> Vector2:
+	if livre(p):
+		return p
+	for anel in range(1, 21):
+		var melhor := Vector2.INF
+		for k in 16 * anel:
+			var a: float = TAU * float(k) / float(16 * anel)
+			var q: Vector2 = p + Vector2(cos(a), sin(a)) * PASSO * float(anel)
+			if livre(q) and q.distance_to(p) < melhor.distance_to(p):
+				melhor = q
+		if melhor != Vector2.INF:
+			return melhor
+	return p
 
 ## Anda. "entrada" é o WASD (x para a direita, y para a frente), "giro" o rumo do olhar (rad, como cab_giro).
 ## Devolve true se a pessoa chegou na porta e quer passar (quem chama faz o escurecer e chama atravessar_porta()).
@@ -74,6 +90,8 @@ func mover(entrada: Vector2, giro: float, delta: float) -> bool:
 	if quer.length() > 1.0:
 		quer = quer.normalized()
 	var d: Vector2 = quer * vel * delta
+	if not livre(pos):                   # nunca fica preso dentro de um obstáculo
+		pos = livre_mais_perto(pos)
 	var antes := pos
 	if d.length() > 0.0001:
 		_passo_t += d.length()
@@ -83,6 +101,13 @@ func mover(entrada: Vector2, giro: float, delta: float) -> bool:
 			pos += Vector2(d.x, 0.0)
 		elif livre(pos + Vector2(0.0, d.y)):
 			pos += Vector2(0.0, d.y)
+		else:
+			# bateu de frente numa quina: escorrega para o lado que estiver livre (30° e 60°, metade do passo)
+			for ang in [0.52, -0.52, 1.05, -1.05]:
+				var q: Vector2 = d.rotated(ang) * cos(ang)
+				if livre(pos + q):
+					pos += q
+					break
 	# no corredor da porta o corpo é puxado para o meio dela
 	if pos.y > PORTA_Z - 0.22 and pos.y < PORTA_Z + 0.22 and absf(pos.x - PORTA_X) < 0.25:
 		pos.x = move_toward(pos.x, PORTA_X, 0.6 * delta)
@@ -95,21 +120,14 @@ func mover(entrada: Vector2, giro: float, delta: float) -> bool:
 ## Passa pela porta (do lado em que está para o outro), já no meio dela.
 func atravessar_porta() -> void:
 	if dentro_cabine():
-		pos = Vector2(PORTA_X, PORTA_Z + 0.22)
+		pos = livre_mais_perto(Vector2(PORTA_X, PORTA_Z + 0.32))
 	else:
-		pos = Vector2(PORTA_X, PORTA_Z - 0.22)
+		pos = livre_mais_perto(Vector2(PORTA_X, PORTA_Z - 0.22))
 
 func _ajustar_olho(delta: float) -> void:
 	var alvo: float = OLHO_CABINE if dentro_cabine() else OLHO_CONVES
 	if absf(pos.y - PORTA_Z) < 0.30 and absf(pos.x - PORTA_X) < 0.30:
 		alvo = OLHO_PORTA
-	if not dentro_cabine():
-		# a retranca corre pelo meio do convés a 1,80-2,25 m (de z 1,0 à popa): perto dela, abaixa a cabeça
-		if pos.y > 0.85:
-			alvo = minf(alvo, lerpf(OLHO_RETRANCA, OLHO_CONVES, smoothstep(0.20, 0.50, absf(pos.x))))
-		# logo depois da porta passa a beira do teto da cabine (2,05 m)
-		if pos.y < 0.75:
-			alvo = minf(alvo, 1.90)
 	if valor(pos) == 200:
 		alvo += 0.06                     # passando por cima de um rolo de corda
 	alvo += 0.012 * sin(_passo_t * 9.0)  # o balanço do passo

@@ -1,0 +1,25 @@
+BRUMA v0.9.23 — NOVIDADES (16/12/2026)
+Correções no andar dentro do barco, a partir do teste do Gabriel na v0.9.22. Base: v0.9.22.
+
+1. NÃO TRAVA MAIS AO SOLTAR O TIMÃO
+   - Causa: o [T] punha o pescador de pé em cima do banquinho do piloto (ponto bloqueado no mapa de pisar),
+     e de lá só dava para andar para a frente.
+   - Agora ele levanta no ponto livre mais perto atrás do timão. Se por qualquer motivo cair num ponto
+     bloqueado, é empurrado para o livre mais perto.
+   - Encostar de quina numa parede ou móvel agora desliza (tenta desviar até 60°) em vez de parar seco.
+   - O corredor da porta ficou mais largo (o casaco pendurado deixava só 10 cm de folga), e ao sair a pessoa
+     para 32 cm para fora da porta, num ponto livre.
+   - Os dois "becos" de 20 cm nos cantos de trás da casa do leme, onde dava para entrar e ficar preso, foram fechados.
+
+2. ALTURA DO PESCADOR (pedido: olhar pela janela)
+   - De pé, o olho fica a 1,62 m no barco: no meio das janelas da cabine (1,26 a 1,78 m). Dá para olhar o mar
+     pela janela da frente e pelas laterais.
+   - A porta (alto a 1,88 m) passa sem abaixar.
+   - No convés, que é 10 cm mais baixo, a mesma pessoa: olho a 1,52 m. A retranca (1,80 m) fica acima da cabeça,
+     então não abaixa mais embaixo dela.
+
+TESTES
+- andar_teste.gd reescrito para andar só com as teclas, sem teletransporte: solta o timão, vai à porta, sai,
+  anda pela borda até o meio do convés, volta, entra e pega o timão de novo: 11/11.
+- manete_teste.gd: 7/7.
+- Regressão sonda2 (com tela virtual): pescou, vendeu, comprou e salvou; 0 SCRIPT ERROR.
