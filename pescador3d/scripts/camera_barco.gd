@@ -65,6 +65,15 @@ func _esconder_casca(sim: bool) -> void:
     if sim == _casca_escondida:
         return
     _casca_escondida = sim
+    var casca: Array = alvo.get("casca_cabine") if alvo != null and alvo.get("casca_cabine") != null else []
+    if not casca.is_empty():
+        # v0.9.24 (barco refeito): a casa do leme de fora é uma peça à parte; de dentro ela só faz sombra. O raio de
+        # 1,75 m deixava a parede de fora tampar o para-brisa de trás da cabine e apagava a amurada da proa de perto.
+        for g in casca:
+            if is_instance_valid(g):
+                (g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if sim \
+                        else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+        return
     RenderingServer.global_shader_parameter_set("cabine_raio", RAIO_CASCA if sim else 0.0)
     for mat in _materiais_do_barco(alvo.balanceio):
         _preparar_fade(mat)
@@ -87,6 +96,8 @@ func _preparar_cabine() -> void:
     _cabine_no.position = Cabine.DESLOCAMENTO
     alvo.balanceio.add_child(_cabine_no)
     _cabine_no.visible = true            # visível na tela inicial: os shaders compilam ali, sem ninguém pilotando
+    if alvo.get("casca_cabine") != null and not (alvo.casca_cabine as Array).is_empty():
+        return                           # v0.9.24: o barco refeito esconde a casa do leme inteira, sem "distance fade"
     for mat in _materiais_do_barco(alvo.balanceio):
         _preparar_fade(mat)
 
@@ -132,7 +143,10 @@ func _processar_cabine(delta: float) -> void:
         cab_giro = _limitar_giro(cab_giro - GIRO_TECLA * delta)
     var olho_local: Vector3 = Cabine.OLHO + Cabine.DESLOCAMENTO
     if andando:
-        _andar_passo(delta)
+        var jp = get_parent()
+        var parado: bool = bool(alvo.get("congelado")) or (jp != null and bool(jp.get("em_pausa")))
+        if not parado:                          # v0.9.24: pausado, o pescador também fica parado
+            _andar_passo(delta)
         olho_local = _andar.olho_local()
     var bal: Transform3D = alvo.balanceio.global_transform
     var so_rumo := Basis(Vector3.UP, alvo.global_rotation.y)

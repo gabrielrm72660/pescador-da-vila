@@ -676,12 +676,18 @@ func _modelo(arquivo: String, escala: float, giro_y: float, pos: Vector3) -> Nod
 
 ## Os objetos do Tripo (reduzidos com ferramentas/reduzir_glb.py): banco do piloto, lamparina no teto, capa de chuva
 ## e chapéu pendurados atrás da porta, canto de pesca no fundo à direita e a boia salva-vidas com o nome do barco.
-const LAMPARINA := Vector3(0.25, 0.0, 2.45)       # embaixo da viga de trás
+const LAMPARINA := Vector3(0.25, 0.0, 2.45)       # embaixo da viga de trás (andando, o mapa não deixa chegar a 30 cm)
+## v0.9.24: menor (era 0,32): com o olho a 1,62 m ela ficava na altura dos olhos; agora termina a 1,71 m
+const LAMPARINA_ESCALA := 0.24
+const CAPA_ESCALA := 0.72
+const CAPA_Z := 1.919                            # meio da parede entre as janelas de bombordo (1,24-1,70 e 2,14-2,60)
 func _objetos() -> void:
 	_modelo("banco.glb", 0.55, 0.3, Vector3(0.0, Y_CHAO, 2.18))
-	_modelo("lamparina.glb", 0.32, 0.4, Vector3(LAMPARINA.x, Y_TETO - 0.07 - 0.32, LAMPARINA.z))
-	# a capa fica pendurada na porta (de relance, olhando para trás, parece alguém ali)
-	_modelo("capa.glb", 0.95, PI, Vector3(-0.36, Y_TETO - 0.22 - 0.95, Z_FUNDO - 0.02 - 0.144 * 0.95))
+	_modelo("lamparina.glb", LAMPARINA_ESCALA, 0.4, Vector3(LAMPARINA.x, Y_TETO - 0.07 - LAMPARINA_ESCALA, LAMPARINA.z))
+	# v0.9.24: a capa saiu da porta (andando, passava-se por dentro dela) para a parede de bombordo, entre as duas
+	# janelas, ao lado do piloto. Encostada a 2 cm da parede, o alto no mesmo lugar (22 cm abaixo do teto).
+	_modelo("capa.glb", CAPA_ESCALA, PI * 0.5, Vector3(-X_PAREDE + 0.02 + 0.144 * CAPA_ESCALA,
+			Y_TETO - 0.222 - 0.998 * CAPA_ESCALA, CAPA_Z))
 	_modelo("canto.glb", 0.55, -2.52, Vector3(X_PAREDE - 0.30, Y_CHAO, Z_FUNDO - 0.30))
 	var boia := _modelo("boia.glb", 0.55, -PI * 0.5, Vector3(X_PAREDE - 0.11 * 0.55 - 0.012, Y_CHAO + 0.15, 1.92))
 	if boia != null:
@@ -953,7 +959,7 @@ func _timao_provisorio() -> void:
 
 func _luzes() -> void:
 	_luz = OmniLight3D.new()                     # a lanterna pendurada no teto, atrás do piloto
-	_luz.position = Vector3(LAMPARINA.x, Y_TETO - 0.07 - 0.32 * 0.62, LAMPARINA.z)   # no vidro da lamparina
+	_luz.position = Vector3(LAMPARINA.x, Y_TETO - 0.07 - LAMPARINA_ESCALA * 0.62, LAMPARINA.z)   # no vidro da lamparina
 	_luz.light_color = Color(1.0, 0.72, 0.42)
 	_luz.omni_range = 2.6
 	_luz.light_energy = 0.0

@@ -440,6 +440,7 @@ func _process(delta: float) -> void:
         _mover_camera_titulo(delta)
     var pode_navegar: bool = iniciado and not em_pausa and not atracado and not graficos.esta_aberto() and not interface.dialogo_ativo() and not interface.caderno_aberto() and not interface.final_ativo
     barco.ativo = pode_navegar
+    barco.congelado = iniciado and not no_titulo and not atracado and not pode_navegar     # v0.9.24: ESC só congela
     pesca.ativo = pode_navegar
     oceano.simulando = pode_navegar
     cardumes.simulando = pode_navegar
@@ -828,6 +829,8 @@ func iniciar_ou_retomar() -> void:
 func alternar_pausa() -> void:
     em_pausa = not em_pausa
     barco.ativo = not em_pausa
+    if em_pausa and iniciado and not atracado:
+        barco.congelado = true                     # v0.9.24: já neste quadro (senão o barco ainda freava um passo)
     pesca.ativo = not em_pausa
     som.navegando = not em_pausa
     if em_pausa:

@@ -144,19 +144,35 @@ const DZ_CARGA := 3.20
 const PONTA_RETRANCA := 3.70
 static var ESTILO_NOVO := false          # cabine creme e teto de madeira, como o modelo do Tripo
 
-static func mover_para_frente(casco: MeshInstance3D) -> void:
+## v0.9.24: a rede com boias e o rolo de corda ficavam bem na saída da porta da cabine (pedido do Gabriel): a rede vai
+## para boreste e o rolo para perto dos caixotes amarelos (múltiplos de 5 cm, como o mapa de pisar andar_barco.png).
+const REDE_DESLOCA := Vector3(0.75, 0.0, 0.0)
+const ROLO_DESLOCA := Vector3(0.40, 0.0, 0.80)
+const REDE_AREA := Rect2(-0.90, 0.92, 1.04, 0.86)     # x, z depois de DZ_CARGA: a pilha de rede e as boias dela
+const ROLO_AREA := Rect2(-0.12, 1.12, 0.64, 0.66)     # o rolo de corda ao lado da rede
+
+## Devolve a casa do leme de fora (paredes, janelas, teto, luzes, porta antiga) como uma malha à parte, com as mesmas
+## superfícies (meta "superficie": índice da superfície no casco). Pilotando ou andando dentro da cabine, ela fica só
+## fazendo sombra (camera_barco.gd): antes um raio de 1,75 m em volta dos olhos apagava o barco, e de trás da cabine a
+## parede de fora tampava o para-brisa, e perto do vidro a amurada da proa sumia.
+static func mover_para_frente(casco: MeshInstance3D) -> ArrayMesh:
 	var velha: Mesh = casco.mesh
-	if velha == null or velha.has_meta("frente"):
-		return
+	if velha == null:
+		return null
+	if velha.has_meta("frente"):
+		return velha.get_meta("casa_do_leme", null)
 	var pe_novo: float = RETRANCA_PE + DZ_MASTRO
 	var fator: float = (PONTA_RETRANCA - pe_novo) / (RETRANCA_PONTA - RETRANCA_PE)
 	var nova := ArrayMesh.new()
+	var casa := ArrayMesh.new()
+	var casa_sup := PackedInt32Array()
 	for i in velha.get_surface_count():
 		var arr: Array = velha.surface_get_arrays(i)
 		var mat: Material = velha.surface_get_material(i)
 		var nome: String = mat.resource_name if mat != null else ""
 		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		var da_casa: Array = []                                   # ilhas da casa do leme (já no lugar novo)
 		for ilha in _ilhas(v, idx):
 			var mn := Vector3(INF, INF, INF)
 			var mx := -mn
@@ -200,15 +216,51 @@ static func mover_para_frente(casco: MeshInstance3D) -> void:
 				dz = DZ_CABINE                                  # a casa do leme
 			elif absf(c.x) <= 1.05 and c.z >= -2.22 and c.z < 0.78 and mn.y >= 0.30 and mx.y < 1.6 and mx.z - mn.z < 1.5:
 				dz = DZ_CARGA                                   # carga do convés
-			if dz != 0.0:
+			var extra := Vector3.ZERO
+			if dz == DZ_CARGA:
+				var cc := Vector2(c.x, c.z + dz)
+				if (nome == "rede" or nome == "boia_laranja") and REDE_AREA.has_point(cc):
+					extra = REDE_DESLOCA
+				elif nome == "corda" and mx.y < 0.8 and ROLO_AREA.has_point(cc):
+					extra = ROLO_DESLOCA
+			if dz != 0.0 or extra != Vector3.ZERO:
 				for k in ilha:
-					v[k] = v[k] + Vector3(0.0, 0.0, dz)
+					v[k] = v[k] + Vector3(0.0, 0.0, dz) + extra
+			if dz == DZ_CABINE:
+				da_casa.append(ilha)
 		arr[Mesh.ARRAY_VERTEX] = v
-		nova.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		if da_casa.is_empty():
+			nova.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			nova.surface_set_material(nova.get_surface_count() - 1, mat)
+			continue
+		# duas cópias da superfície: no casco a casa do leme vira pontos (triângulos vazios), na outra o resto vira
+		var v_resto: PackedVector3Array = v.duplicate()
+		var v_casa := PackedVector3Array()
+		v_casa.resize(v.size())
+		var ponto: Vector3 = v[da_casa[0][0]]
+		v_casa.fill(ponto)
+		for ilha in da_casa:
+			var canto: Vector3 = v[ilha[0]]
+			for k in ilha:
+				v_resto[k] = canto
+				v_casa[k] = v[k]
+		var arr_resto: Array = arr.duplicate()
+		arr_resto[Mesh.ARRAY_VERTEX] = v_resto
+		nova.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr_resto)
 		nova.surface_set_material(nova.get_surface_count() - 1, mat)
+		var arr_casa: Array = arr.duplicate()
+		arr_casa[Mesh.ARRAY_VERTEX] = v_casa
+		casa.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr_casa)
+		casa.surface_set_material(casa.get_surface_count() - 1, mat)
+		casa_sup.append(i)
 	nova.set_meta("altomar", true)
 	nova.set_meta("frente", true)
 	casco.mesh = nova
+	if casa.get_surface_count() == 0:
+		return null
+	casa.set_meta("superficie", casa_sup)
+	nova.set_meta("casa_do_leme", casa)
+	return casa
 
 ## Poste da retranca na popa (forquilha), como no modelo do Tripo.
 static func _poste_popa(raiz: Node3D, madeira: Material) -> void:
@@ -394,8 +446,10 @@ static func equipar(bal: Node3D, deslocar: float = 0.0) -> void:
 ## MeshInstances separadas: cada uma é uma chamada de desenho em cada passada (cor, profundidade e cada faixa de sombra),
 ## ~340 por quadro só no barco. Aqui elas viram UMA malha, com uma superfície por material. O radar gira, então fica de fora.
 ## Os materiais são os mesmos objetos (a lente do holofote continua acendendo).
+## v0.9.24: o que está preso à casa do leme (molduras, porta, holofotes, antenas) vira uma malha à parte,
+## "PecasCasaDoLeme", que some de dentro da cabine junto com as paredes de fora (camera_barco.gd).
 static func juntar_malhas(raiz: Node3D) -> void:
-	var grupos: Dictionary = {}        # material -> SurfaceTool
+	var grupos: Array = [{}, {}]       # [resto, casa do leme]: material -> SurfaceTool
 	var juntadas: Array = []
 	var base: Transform3D = raiz.global_transform.affine_inverse()
 	for no in raiz.find_children("*", "MeshInstance3D", true, false):
@@ -403,25 +457,29 @@ static func juntar_malhas(raiz: Node3D) -> void:
 		if mi.mesh == null or _dentro_de(mi, raiz, "Radar"):
 			continue
 		var t: Transform3D = base * mi.global_transform
+		var g: Dictionary = grupos[1 if _dentro_de(mi, raiz, "CasaDoLeme") else 0]
 		for i in mi.mesh.get_surface_count():
 			var mat: Material = mi.get_active_material(i)
-			if not grupos.has(mat):
+			if not g.has(mat):
 				var novo := SurfaceTool.new()
 				novo.begin(Mesh.PRIMITIVE_TRIANGLES)
-				grupos[mat] = novo
-			(grupos[mat] as SurfaceTool).append_from(mi.mesh, i, t)
+				g[mat] = novo
+			(g[mat] as SurfaceTool).append_from(mi.mesh, i, t)
 		juntadas.append(mi)
 	if juntadas.size() < 2:
 		return
-	var am := ArrayMesh.new()
-	for mat in grupos:
-		var st: SurfaceTool = grupos[mat]
-		st.commit(am)
-		am.surface_set_material(am.get_surface_count() - 1, mat)
-	var junta := MeshInstance3D.new()
-	junta.name = "PecasJuntas"
-	junta.mesh = am
-	raiz.add_child(junta)
+	for n in 2:
+		if (grupos[n] as Dictionary).is_empty():
+			continue
+		var am := ArrayMesh.new()
+		for mat in grupos[n]:
+			var st: SurfaceTool = grupos[n][mat]
+			st.commit(am)
+			am.surface_set_material(am.get_surface_count() - 1, mat)
+		var junta := MeshInstance3D.new()
+		junta.name = "PecasCasaDoLeme" if n == 1 else "PecasJuntas"
+		junta.mesh = am
+		raiz.add_child(junta)
 	for mi in juntadas:
 		mi.get_parent().remove_child(mi)
 		mi.free()

@@ -75,6 +75,10 @@ var obstaculo: Node = null                     # quem sabe onde há terra (a ilh
 var helice: Node3D
 var pa_leme: Node3D
 
+## v0.9.24: a casa do leme vista de fora (paredes, teto, janelas pintadas, molduras, porta, holofotes, radar). De dentro
+## da cabine a câmera não a desenha (só a sombra fica): scripts/camera_barco.gd, _esconder_casca().
+var casca_cabine: Array[GeometryInstance3D] = []
+
 func _ready() -> void:
     # v0.9.14: o barco roda antes de todo mundo, para que o mar (espuma, esteira), o jogo e a câmera leiam, no mesmo
     # quadro, a posição já desenhada (interpolada) e não a do passo da física — senão a espuma tremia fora do casco
@@ -86,9 +90,23 @@ func _ready() -> void:
     if casco != null:
         BarcoVisual.reformar(casco)
         if refeito:
-            BarcoVisual.mover_para_frente(casco)
+            var casa: ArrayMesh = BarcoVisual.mover_para_frente(casco)
+            if casa != null:                          # v0.9.24: a casa do leme de fora, à parte (ver casca_cabine)
+                var mi := MeshInstance3D.new()
+                mi.name = "CasaDoLemeFora"
+                mi.mesh = casa
+                casco.add_child(mi)
+                casca_cabine.append(mi)
     _refinar_materiais(self)
     BarcoVisual.equipar(balanceio, BarcoVisual.DZ_CABINE if refeito else 0.0)
+    if refeito and not casca_cabine.is_empty():
+        var pecas := balanceio.get_node_or_null("AltoMar/PecasCasaDoLeme") as GeometryInstance3D
+        if pecas != null:
+            casca_cabine.append(pecas)
+        var casa_no := balanceio.get_node_or_null("AltoMar/CasaDoLeme")
+        if casa_no != null:
+            for g in casa_no.find_children("*", "GeometryInstance3D", true, false):
+                casca_cabine.append(g)
     Cabine.DESLOCAMENTO = Vector3(0.0, 0.0, BarcoVisual.DZ_CABINE) if refeito else Vector3.ZERO
     if modelo_barco() == "tripo":
         _montar_casco_tripo()
@@ -325,7 +343,10 @@ func _refinar_materiais(no: Node) -> void:
                     sm.set_shader_parameter("tex_normal", nova[1])
             sm.set_shader_parameter("tipo", float(TIPO_DESGASTE[nome]))
             sm.set_shader_parameter("desgaste", desgaste)
-            sm.set_shader_parameter("semente", float(i) * 1.37)
+            var sup_original: int = i
+            if malha.mesh.has_meta("superficie"):                  # v0.9.24: casa do leme à parte, mesmo desgaste
+                sup_original = int((malha.mesh.get_meta("superficie") as PackedInt32Array)[i])
+            sm.set_shader_parameter("semente", float(sup_original) * 1.37)
             malha.set_surface_override_material(i, sm)
             continue
         var mat: BaseMaterial3D = original.duplicate()
@@ -344,7 +365,25 @@ func _refinar_materiais(no: Node) -> void:
             mat.roughness = 0.6
         malha.set_surface_override_material(i, mat)
 
+## v0.9.24 (pedido do Gabriel): na pausa (ESC), no menu de gráficos, no caderno ou num diálogo no mar o barco CONGELA:
+## não freia, não gasta diesel, não balança. Ao voltar segue na mesma marcha e manete. Quem liga é o jogo.gd.
+var congelado: bool = false:
+    set(v):
+        if v == congelado:
+            return
+        congelado = v
+        if v:
+            _tf_antes = _tf_sim                     # parado: o desenho não fica oscilando entre dois passos
+        for p in find_children("*", "CPUParticles3D", true, false) + find_children("*", "GPUParticles3D", true, false):
+            if v:
+                p.set_meta("vel_antes", p.speed_scale)
+                p.speed_scale = 0.0
+            else:
+                p.speed_scale = float(p.get_meta("vel_antes", 1.0))
+
 func _physics_process(delta: float) -> void:
+    if congelado:
+        return
     # volta ao estado simulado (o _process desenhou no meio do caminho); se alguém mudou o barco de lugar por fora
     # (atracar, carregar, vulto da bruma), vale a posição nova, sem arrastar do lugar antigo
     if _suave_ok:

@@ -1,0 +1,32 @@
+BRUMA v0.9.24 — NOVIDADES (16/12/2026)
+Correções do teste do Gabriel na v0.9.23. Base: v0.9.23.
+
+1. PARA-BRISA E PROA DE DENTRO DA CABINE
+   - De trás da cabine, o para-brisa ficava branco; perto do vidro, um pedaço da amurada da proa sumia.
+   - Causa: de dentro, o jogo apagava tudo do barco a menos de 1,75 m dos olhos (para a parede de fora da cabine não
+     tampar a vista). Longe do vidro a parede de fora voltava; perto dele o "círculo" pegava a proa.
+   - Agora a casa do leme de fora (paredes, teto, janelas, molduras, porta, holofotes, radar) é uma peça à parte.
+     De dentro da cabine ela não é desenhada, mas continua fazendo sombra. A proa aparece sempre inteira.
+     Do convés e em 3ª pessoa nada muda.
+
+2. ESC SÓ CONGELA
+   - Antes, na pausa o barco freava até parar. Agora ele congela: mesma velocidade, manete, rumo e diesel; ao voltar
+     segue na mesma marcha. Vale também para o menu de gráficos, o caderno e diálogos no mar.
+   - Pausado, o pescador também não anda pela cabine.
+
+3. SAÍDA DA PORTA LIVRE
+   - A rede com boias saiu da frente da porta para boreste (75 cm para a direita de quem sai).
+   - O rolo de corda foi para perto dos caixotes amarelos.
+   - Da porta dá para andar reto até a popa.
+   - Dentro da cabine, a capa de chuva saiu da porta (andando, passava-se por dentro dela) e ficou na parede da
+     esquerda, entre as duas janelas, um pouco menor.
+   - O lampião do teto ficou menor (termina a 1,71 m, acima dos olhos) e não dá mais para encostar nele.
+   - Mapa de pisar refeito por ferramentas/andar_mascara_v0924.py (parte do mapa da v0.9.23).
+
+TESTES
+- andar_teste.gd: 13/13 (inclui sair da porta e andar reto até o meio do convés).
+- pausa_teste.gd (novo): 8/8. Velocidade, posição, manete e diesel iguais após 3 s de pausa; volta na mesma marcha;
+  pausado, o W não anda.
+- manete_teste.gd: 7/7.
+- cabine_fotos.gd (novo): 12 fotos de pontos fixos da cabine, do convés e de fora.
+- Regressão sonda2 (com tela virtual): pescou, vendeu, comprou e salvou; 0 SCRIPT ERROR.

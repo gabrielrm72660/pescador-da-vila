@@ -79,28 +79,32 @@ func _roteiro(n: int) -> int:
 			_foto("2_saiu_porta")
 			_ok("no convés, olho na altura certa (~1,52)", absf(a.olho - 1.52) < 0.08)
 			return 1
-		6:   # encosta na borda de bombordo (a rede e o rolo de corda ficam no meio)
+		6:   # v0.9.24: a rede e o rolo saíram da frente da porta: dali dá para ir reto até o meio do convés
+			return _checar_trecho("sai da porta e anda RETO até o meio do convés (z > 2,0)", _andar_ate(PI, func(): return a.pos.y > 2.0, 120))
+		7:   # volta reto até a frente da porta
+			return _checar_trecho("volta reto até a frente da porta", _andar_ate(0.0, func(): return a.pos.y < 0.78, 120))
+		8:   # encosta na borda de bombordo
 			return _checar_trecho("vai para a borda de bombordo", _andar_ate(PI * 0.5, func(): return a.pos.x <= -0.66, 60))
-		7:   # desce pela borda até o meio do convés
-			return _checar_trecho("anda até o meio do convés (z > 2,0)", _andar_ate(PI, func(): return a.pos.y > 2.0, 120))
-		8:
+		9:   # desce pela borda até o meio do convés
+			return _checar_trecho("anda pela borda até o meio do convés (z > 2,0)", _andar_ate(PI, func(): return a.pos.y > 2.0, 120))
+		10:
 			_foto("3_conves")
 			return 1
-		9:   # volta pela borda até a altura da porta
+		11:  # volta pela borda até a altura da porta
 			return _checar_trecho("volta pela borda", _andar_ate(0.0, func(): return a.pos.y < 0.62, 120))
-		10:  # para o meio da porta
+		12:  # para o meio da porta
 			return _checar_trecho("chega na frente da porta", _andar_ate(-PI * 0.5, func(): return a.pos.x >= -0.40, 60))
-		11:  # passa a porta e entra na cabine
+		13:  # passa a porta e entra na cabine
 			return _checar_trecho("volta e entra na cabine", _andar_ate(0.0, func(): return a.dentro_cabine() and a.pos.y < -0.6, 200))
-		12:  # vira para boreste até perto do timão
+		14:  # vira para boreste até perto do timão
 			return _checar_trecho("chega perto do timão", _andar_ate(-PI * 0.5, func(): return a.perto_do_timao(), 60))
-		13:
+		15:
 			_tecla(KEY_T, true)
 			return 1
-		14:
+		16:
 			_tecla(KEY_T, false)
 			return 5
-		15:
+		17:
 			_ok("T perto do timão: volta a pilotar; manete intacta", not cb.andando and jogo.barco.no_timao and absf(jogo.barco.manete - 0.5) < 0.01)
 			return 2
 	return -1
